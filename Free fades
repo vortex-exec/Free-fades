@@ -1,5 +1,6 @@
--- FREE_Fades_v4_AuraFix.lua
--- Fixed: Kill Aura spamming when PvP is on, button state desync, floating Kill Aura toggle button.
+-- FREE_Fades_v5_DragFix.lua
+-- Fixed: GUI and Kill Aura floating button are now draggable on mobile.
+-- Kill Aura no-spam when no enemies, toggle sync fixed, optimized for OPPO A53.
 -- Key: Key2026 | Discord: https://discord.gg/2TEW7KgCDw
 
 local Players = game:GetService("Players")
@@ -32,8 +33,33 @@ local Settings = {
     KeyVerified = false,
 }
 
--- Current state trackers
-local killAuraState = false
+-- ── DRAG HELPER ─────────────────────────────────────────────────────────────
+local function makeDraggable(frame)
+    local dragging, dragInput, dragStart, startPos
+    frame.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = frame.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
+        end
+    end)
+    frame.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            dragInput = input
+        end
+    end)
+    UIS.InputChanged:Connect(function(input)
+        if dragging and input == dragInput then
+            local delta = input.Position - dragStart
+            frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+end
 
 local function getRoot(p) local c = p.Character return c and c:FindFirstChild("HumanoidRootPart") end
 local function getHum(p) local c = p.Character return c and c:FindFirstChildOfClass("Humanoid") end
@@ -52,7 +78,7 @@ local cs = Instance.new("UIStroke", card) cs.Color = Color3.fromRGB(255, 190, 40
 
 local header = Instance.new("TextLabel", card)
 header.Size = UDim2.new(1, 0, 0, 48) header.BackgroundColor3 = Color3.fromRGB(240, 170, 20) header.BorderSizePixel = 0
-header.Text = "👊 FREE FADES v4 👊" header.TextColor3 = Color3.new(0, 0, 0) header.Font = Enum.Font.GothamBlack header.TextSize = 15 header.ZIndex = 2
+header.Text = "👊 FREE FADES v5 👊" header.TextColor3 = Color3.new(0, 0, 0) header.Font = Enum.Font.GothamBlack header.TextSize = 15 header.ZIndex = 2
 
 local desc = Instance.new("TextLabel", card)
 desc.Size = UDim2.new(1, -30, 0, 36) desc.Position = UDim2.new(0, 15, 0, 56) desc.BackgroundTransparency = 1
@@ -125,25 +151,7 @@ local function getTargetPart(p)
     return c:FindFirstChild(Settings.TargetPart) or c:FindFirstChild("HumanoidRootPart")
 end
 
--- ── KILL AURA — FIXED (only runs when PvP active / enemies nearby) ──────────
-local function checkIfPvpActive()
-    -- Check if any player is currently in PvP state (character has a weapon, or team not same)
-    local myRoot = getRoot(LP)
-    if not myRoot then return false end
-    for _, p in ipairs(Players:GetPlayers()) do
-        if isEnemy(p) then
-            local hrp = getRoot(p)
-            local hum = getHum(p)
-            if hrp and hum and hum.Health > 0 then
-                if (hrp.Position - myRoot.Position).Magnitude <= Settings.AuraRange then
-                    return true
-                end
-            end
-        end
-    end
-    return false
-end
-
+-- ── KILL AURA (NO SPAM) ─────────────────────────────────────────────────────
 local function attackPlayer(target)
     if not target then return end
     local part = getTargetPart(target)
@@ -167,7 +175,6 @@ local function attackPlayer(target)
     end
 end
 
--- Kill Aura loop ONLY runs when enemies are actually in range
 task.spawn(function()
     while task.wait(Settings.AuraDelay) do
         if Settings.KillAura then
@@ -186,10 +193,7 @@ task.spawn(function()
                         end
                     end
                 end
-                -- Only throttle attack if we actually hit someone; otherwise idle
-                if not hitAny then
-                    task.wait(0.15)
-                end
+                if not hitAny then task.wait(0.15) end
             end
         end
     end
@@ -277,7 +281,7 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
--- ── ESP (throttled) ─────────────────────────────────────────────────────────
+-- ── ESP ─────────────────────────────────────────────────────────────────────
 local ESPObjects = {}
 local function removeESP(p)
     local o = ESPObjects[p] if not o then return end
@@ -348,10 +352,11 @@ LP.CharacterAdded:Connect(function()
     task.wait(0.4)
 end)
 
--- ── MOBILE PANEL (FIXED STATE SYNC) ────────────────────────────────────────
+-- ── MOBILE PANEL + FLOATING DRAGGABLE BUTTONS ──────────────────────────────
 local gui = Instance.new("ScreenGui", PG)
 gui.Name = "FadesPanel" gui.ResetOnSpawn = false
 
+-- Draggable main HUB button
 local mainBtn = Instance.new("TextButton", gui)
 mainBtn.Size = UDim2.fromOffset(100, 36)
 mainBtn.Position = UDim2.new(0.02, 0, 0.12, 0)
@@ -359,6 +364,8 @@ mainBtn.BackgroundColor3 = Color3.fromRGB(240, 170, 20)
 mainBtn.TextColor3 = Color3.new(0, 0, 0)
 mainBtn.Text = "⚡ HUB"
 mainBtn.Font = Enum.Font.GothamBlack mainBtn.TextSize = 13
+Instance.new("UICorner", mainBtn).CornerRadius = UDim.new(0, 6)
+makeDraggable(mainBtn)
 
 local panel = Instance.new("Frame", gui)
 panel.Size = UDim2.fromOffset(170, 290)
@@ -366,6 +373,7 @@ panel.Position = UDim2.new(0.02, 0, 0.19, 0)
 panel.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
 panel.Visible = false
 Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 8)
+makeDraggable(panel)
 
 mainBtn.MouseButton1Click:Connect(function() panel.Visible = not panel.Visible end)
 
@@ -389,7 +397,6 @@ local function mkToggle(label, key, setter)
         local new = not Settings[key]
         Settings[key] = new
         setter(new)
-        -- Sync button visual state
         b.Text = label .. ": " .. (new and "ON" or "OFF")
         b.BackgroundColor3 = new and Color3.fromRGB(40, 140, 70) or Color3.fromRGB(35, 35, 45)
     end)
@@ -397,7 +404,7 @@ local function mkToggle(label, key, setter)
     return b
 end
 
-mkToggle("Kill Aura", "KillAura", function(v) killAuraState = v end)
+mkToggle("Kill Aura", "KillAura", function() end)
 mkToggle("Silent Aim", "SilentAim", function() end)
 mkToggle("Aimbot", "Aimbot", function() end)
 mkToggle("ESP", "ESP", function(v)
@@ -414,7 +421,7 @@ addBtn("Rescan Remotes", function()
     print("Found " .. c .. " remotes.")
 end)
 
--- Floating Kill Aura button (always visible on screen)
+-- Floating Kill Aura button (draggable!)
 local floatBtn = Instance.new("TextButton", gui)
 floatBtn.Size = UDim2.fromOffset(80, 80)
 floatBtn.Position = UDim2.new(0.85, 0, 0.45, 0)
@@ -424,17 +431,30 @@ floatBtn.Text = "KILL AURA\nOFF"
 floatBtn.Font = Enum.Font.GothamBlack
 floatBtn.TextSize = 11
 Instance.new("UICorner", floatBtn).CornerRadius = UDim.new(1, 0)
+makeDraggable(floatBtn)
 
-floatBtn.MouseButton1Click:Connect(function()
-    Settings.KillAura = not Settings.KillAura
-    floatBtn.Text = "KILL AURA\n" .. (Settings.KillAura and "ON" or "OFF")
-    floatBtn.BackgroundColor3 = Settings.KillAura and Color3.fromRGB(40, 140, 70) or Color3.fromRGB(180, 30, 30)
-    -- Sync the panel toggle
-    if panelToggles["KillAura"] then
-        panelToggles["KillAura"].Text = "Kill Aura: " .. (Settings.KillAura and "ON" or "OFF")
-        panelToggles["KillAura"].BackgroundColor3 = Settings.KillAura and Color3.fromRGB(40, 140, 70) or Color3.fromRGB(35, 35, 45)
+-- Distinguish drag from click on floatBtn
+local floatStartPos
+local floatDragged = false
+floatBtn.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        floatStartPos = input.Position
+        floatDragged = false
     end
-    killAuraState = Settings.KillAura
+end)
+floatBtn.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        if floatStartPos and (input.Position - floatStartPos).Magnitude < 5 then
+            -- It's a tap, not a drag
+            Settings.KillAura = not Settings.KillAura
+            floatBtn.Text = "KILL AURA\n" .. (Settings.KillAura and "ON" or "OFF")
+            floatBtn.BackgroundColor3 = Settings.KillAura and Color3.fromRGB(40, 140, 70) or Color3.fromRGB(180, 30, 30)
+            if panelToggles["KillAura"] then
+                panelToggles["KillAura"].Text = "Kill Aura: " .. (Settings.KillAura and "ON" or "OFF")
+                panelToggles["KillAura"].BackgroundColor3 = Settings.KillAura and Color3.fromRGB(40, 140, 70) or Color3.fromRGB(35, 35, 45)
+            end
+        end
+    end
 end)
 
 -- Sync all toggles periodically to prevent desync
@@ -452,12 +472,4 @@ task.spawn(function()
 end)
 
 -- Initialize ESP for all current players
-for _, p in ipairs(Players:GetPlayers()) do
-    if p ~= LP and Settings.ESP then createESP(p) end
-end
-Players.PlayerAdded:Connect(function(p)
-    p.CharacterAdded:Connect(function()
-        task.wait(0.5)
-        if Settings.ESP then createESP(p) end
-    end)
-end)
+for _, p in ipairs(Players:Get
