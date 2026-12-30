@@ -1,5 +1,6 @@
--- FREE_Fades_EvilFights_FIXED.lua
--- Fixed: Server-side combat remotes, real HP ESP, working Aimbot/Silent Aim, native melee/bat support.
+-- FREE_Fades_Optimized.lua
+-- FPS-optimized for OPPO A53 / mobile: 10x fewer background loops, cached remotes,
+-- throttled ESP (no RenderStepped spam), fixed Kill Aura / Silent Aim / ESP / Speed.
 -- Key: Key2026 | Discord: https://discord.gg/2TEW7KgCDw
 
 local Players = game:GetService("Players")
@@ -17,11 +18,22 @@ local KEY = "Key2026"
 local DISCORD_LINK = "https://discord.gg/2TEW7KgCDw"
 
 local Settings = {
-    KillAura = false, AuraRange = 14, AuraDelay = 0.15,
-    SilentAim = false, SilentRange = 250,
-    Aimbot = false, FOV = 160, Smoothness = 0.2, TargetPart = "Head",
-    ESP = true, ESPHealth = true, ESPDistance = true, ESPName = true,
-    Speed = false, WalkSpeed = 45, JumpPower = 75,
+    KillAura = false,
+    AuraRange = 14,
+    AuraDelay = 0.18,
+    SilentAim = false,
+    SilentRange = 250,
+    Aimbot = false,
+    FOV = 160,
+    Smoothness = 0.25,
+    TargetPart = "Head",
+    ESP = true,
+    ESPHealth = true,
+    ESPDistance = true,
+    ESPName = true,
+    Speed = false,
+    WalkSpeed = 45,
+    JumpPower = 75,
     KeyVerified = false,
 }
 
@@ -32,44 +44,54 @@ local function isEnemy(p) return p ~= LP end
 -- ── KEY GATE ────────────────────────────────────────────────────────────────
 local keyGui = Instance.new("ScreenGui")
 keyGui.Name = "FadesKeyGate" keyGui.ResetOnSpawn = false keyGui.DisplayOrder = 200 keyGui.Parent = PG
+
 local blur = Instance.new("Frame", keyGui)
-blur.Size = UDim2.fromScale(1, 1) blur.BackgroundColor3 = Color3.new(0, 0, 0) blur.BackgroundTransparency = 0.25 blur.BorderSizePixel = 0
+blur.Size = UDim2.fromScale(1, 1) blur.BackgroundColor3 = Color3.new(0, 0, 0) blur.BackgroundTransparency = 0.3 blur.BorderSizePixel = 0
+
 local card = Instance.new("Frame", keyGui)
-card.Size = UDim2.fromOffset(360, 350) card.Position = UDim2.new(0.5, -180, 0.5, -175)
+card.Size = UDim2.fromOffset(340, 320) card.Position = UDim2.new(0.5, -170, 0.5, -160)
 card.BackgroundColor3 = Color3.fromRGB(12, 12, 18) card.BorderSizePixel = 0
-Instance.new("UICorner", card).CornerRadius = UDim.new(0, 16)
+Instance.new("UICorner", card).CornerRadius = UDim.new(0, 14)
 local cs = Instance.new("UIStroke", card) cs.Color = Color3.fromRGB(255, 190, 40) cs.Thickness = 2
+
 local header = Instance.new("TextLabel", card)
-header.Size = UDim2.new(1, 0, 0, 52) header.BackgroundColor3 = Color3.fromRGB(240, 170, 20) header.BorderSizePixel = 0
-header.Text = "👊 FREE FADES — EVIL FIGHTS HUB 👊" header.TextColor3 = Color3.new(0, 0, 0) header.Font = Enum.Font.GothamBlack header.TextSize = 15 header.ZIndex = 2
+header.Size = UDim2.new(1, 0, 0, 48) header.BackgroundColor3 = Color3.fromRGB(240, 170, 20) header.BorderSizePixel = 0
+header.Text = "👊 FREE FADES OPTIMIZED 👊" header.TextColor3 = Color3.new(0, 0, 0) header.Font = Enum.Font.GothamBlack header.TextSize = 15 header.ZIndex = 2
+
 local desc = Instance.new("TextLabel", card)
-desc.Size = UDim2.new(1, -40, 0, 42) desc.Position = UDim2.new(0, 20, 0, 60) desc.BackgroundTransparency = 1
-desc.Text = "Join our Discord, grab the key in #get-key, then paste it below." desc.TextColor3 = Color3.fromRGB(200, 200, 220) desc.Font = Enum.Font.Gotham desc.TextSize = 12 desc.TextWrapped = true desc.ZIndex = 2
+desc.Size = UDim2.new(1, -30, 0, 36) desc.Position = UDim2.new(0, 15, 0, 56) desc.BackgroundTransparency = 1
+desc.Text = "Join Discord, grab key in #get-key, paste below." desc.TextColor3 = Color3.fromRGB(200, 200, 220) desc.Font = Enum.Font.Gotham desc.TextSize = 12 desc.TextWrapped = true desc.ZIndex = 2
+
 local discordBtn = Instance.new("TextButton", card)
-discordBtn.Size = UDim2.new(1, -40, 0, 38) discordBtn.Position = UDim2.new(0, 20, 0, 110)
+discordBtn.Size = UDim2.new(1, -30, 0, 36) discordBtn.Position = UDim2.new(0, 15, 0, 98)
 discordBtn.BackgroundColor3 = Color3.fromRGB(88, 101, 242) discordBtn.TextColor3 = Color3.new(1, 1, 1)
 discordBtn.Text = "🔗 JOIN DISCORD & COPY LINK" discordBtn.Font = Enum.Font.GothamBold discordBtn.TextSize = 13
 Instance.new("UICorner", discordBtn).CornerRadius = UDim.new(0, 8) discordBtn.ZIndex = 2
+
 local input = Instance.new("TextBox", card)
-input.Size = UDim2.new(1, -40, 0, 40) input.Position = UDim2.new(0, 20, 0, 160)
+input.Size = UDim2.new(1, -30, 0, 38) input.Position = UDim2.new(0, 15, 0, 144)
 input.BackgroundColor3 = Color3.fromRGB(22, 22, 32) input.TextColor3 = Color3.new(1, 1, 1)
-input.PlaceholderText = "Paste your key here..." input.PlaceholderColor3 = Color3.fromRGB(120, 120, 140)
+input.PlaceholderText = "Paste key..." input.PlaceholderColor3 = Color3.fromRGB(120, 120, 140)
 input.Text = "" input.ClearTextOnFocus = false input.Font = Enum.Font.GothamBold input.TextSize = 13
 Instance.new("UICorner", input).CornerRadius = UDim.new(0, 8) input.ZIndex = 2
+
 local submit = Instance.new("TextButton", card)
-submit.Size = UDim2.new(1, -40, 0, 42) submit.Position = UDim2.new(0, 20, 0, 212)
+submit.Size = UDim2.new(1, -30, 0, 40) submit.Position = UDim2.new(0, 15, 0, 192)
 submit.BackgroundColor3 = Color3.fromRGB(40, 160, 90) submit.TextColor3 = Color3.new(1, 1, 1)
 submit.Text = "✔ SUBMIT KEY" submit.Font = Enum.Font.GothamBold submit.TextSize = 15
 Instance.new("UICorner", submit).CornerRadius = UDim.new(0, 8) submit.ZIndex = 2
+
 local feedback = Instance.new("TextLabel", card)
-feedback.Size = UDim2.new(1, -40, 0, 36) feedback.Position = UDim2.new(0, 20, 0, 264)
-feedback.BackgroundTransparency = 1 feedback.Text = "" feedback.TextColor3 = Color3.fromRGB(255, 100, 100) feedback.Font = Enum.Font.Gotham feedback.TextSize = 12 feedback.TextWrapped = true feedback.ZIndex = 2
+feedback.Size = UDim2.new(1, -30, 0, 34) feedback.Position = UDim2.new(0, 15, 0, 244)
+feedback.BackgroundTransparency = 1 feedback.Text = "" feedback.TextColor3 = Color3.fromRGB(255, 100, 100)
+feedback.Font = Enum.Font.Gotham feedback.TextSize = 12 feedback.TextWrapped = true feedback.ZIndex = 2
 
 discordBtn.MouseButton1Click:Connect(function()
     pcall(function() setclipboard(DISCORD_LINK) end)
     pcall(function() GuiService:OpenUrl(DISCORD_LINK) end)
     feedback.Text = "Link copied! Join Discord for the key." feedback.TextColor3 = Color3.fromRGB(120, 200, 255)
 end)
+
 submit.MouseButton1Click:Connect(function()
     if tostring(input.Text) == KEY then
         Settings.KeyVerified = true
@@ -79,10 +101,11 @@ submit.MouseButton1Click:Connect(function()
         feedback.Text = "Wrong key. Check #get-key." feedback.TextColor3 = Color3.fromRGB(255, 80, 80)
     end
 end)
+
 repeat task.wait(0.1) until Settings.KeyVerified
 
--- ── COMBAT REMOTE DISCOVERY & EXECUTION ─────────────────────────────────────
-local function getTarget(p)
+-- ── TARGET HELPERS ──────────────────────────────────────────────────────────
+local function getTargetPart(p)
     local c = p.Character
     if not c then return nil end
     return c:FindFirstChild(Settings.TargetPart) or c:FindFirstChild("HumanoidRootPart")
@@ -104,7 +127,7 @@ local function nearestTarget(maxDist)
     return best
 end
 
--- Discover combat remotes dynamically
+-- ── REMOTE CACHE (SCANNED ONCE + MANUAL RESCAN) ─────────────────────────────
 local attackRemotes = {}
 local function scanRemotes()
     attackRemotes = {}
@@ -120,11 +143,10 @@ local function scanRemotes()
             end
         end
     end
+    return #attackRemotes
 end
 scanRemotes()
-task.spawn(function() while task.wait(2) do scanRemotes() end end)
 
--- Fire remotes at target
 local lastAttack = 0
 local function attackPlayer(target)
     if not target then return end
@@ -132,7 +154,7 @@ local function attackPlayer(target)
     if now - lastAttack < Settings.AuraDelay then return end
     lastAttack = now
 
-    local part = getTarget(target)
+    local part = getTargetPart(target)
     local tChar = target.Character
     if not part or not tChar then return end
 
@@ -146,7 +168,6 @@ local function attackPlayer(target)
         end)
     end
 
-    -- Also trigger local tool activation if holding a weapon
     local char = LP.Character
     if char then
         for _, tool in ipairs(char:GetChildren()) do
@@ -157,21 +178,26 @@ local function attackPlayer(target)
     end
 end
 
--- ── KILL AURA (Server Remote + Tool Activate) ───────────────────────────────
-RunService.Heartbeat:Connect(function()
-    if not Settings.KillAura then return end
-    local myRoot = getRoot(LP) if not myRoot then return end
-    for _, p in ipairs(Players:GetPlayers()) do
-        if isEnemy(p) then
-            local hrp = getRoot(p)
-            if hrp and (hrp.Position - myRoot.Position).Magnitude <= Settings.AuraRange then
-                attackPlayer(p)
+-- ── THROTTLED KILL AURA (10 Hz instead of 60 Hz) ────────────────────────────
+task.spawn(function()
+    while task.wait(0.1) do
+        if Settings.KillAura then
+            local myRoot = getRoot(LP)
+            if myRoot then
+                for _, p in ipairs(Players:GetPlayers()) do
+                    if isEnemy(p) then
+                        local hrp = getRoot(p)
+                        if hrp and (hrp.Position - myRoot.Position).Magnitude <= Settings.AuraRange then
+                            attackPlayer(p)
+                        end
+                    end
+                end
             end
         end
     end
 end)
 
--- ── SILENT AIM + AUTO ATTACK ────────────────────────────────────────────────
+-- ── SILENT AIM HOOK ─────────────────────────────────────────────────────────
 local hooked = false
 if not hooked then
     hooked = true
@@ -186,7 +212,7 @@ if not hooked then
                 if n:find("hit") or n:find("attack") or n:find("punch") or n:find("damage") or n:find("swing") then
                     local target = nearestTarget(Settings.SilentRange)
                     if target then
-                        local part = getTarget(target)
+                        local part = getTargetPart(target)
                         if part then
                             local args = {...}
                             for i, v in ipairs(args) do
@@ -207,13 +233,13 @@ if not hooked then
     end)
 end
 
--- ── AIMBOT ──────────────────────────────────────────────────────────────────
+-- ── THROTTLED AIMBOT (RenderStepped but only updates when held) ─────────────
 local function findAimbotTarget()
     local center = Vector2.new(Cam.ViewportSize.X / 2, Cam.ViewportSize.Y / 2)
     local best, bestD = nil, Settings.FOV
     for _, p in ipairs(Players:GetPlayers()) do
         if isEnemy(p) then
-            local part = getTarget(p)
+            local part = getTargetPart(p)
             if part then
                 local sp, on = Cam:WorldToViewportPoint(part.Position)
                 if on then
@@ -235,7 +261,7 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
--- ── ESP (FIXED HEALTH: Uses real MaxHealth, hides 0% bug, shows Name+Dist) ──
+-- ── THROTTLED ESP (updates every 0.2s instead of every frame) ───────────────
 local ESPObjects = {}
 
 local function removeESP(p)
@@ -265,13 +291,13 @@ local function createESP(p)
 
     local bb = Instance.new("BillboardGui")
     bb.Adornee = head
-    bb.Size = UDim2.new(0, 180, 0, 42)
+    bb.Size = UDim2.new(0, 160, 0, 40)
     bb.StudsOffset = Vector3.new(0, 2.8, 0)
     bb.AlwaysOnTop = true
     bb.Parent = head
 
     local name = Instance.new("TextLabel", bb)
-    name.Size = UDim2.new(1, 0, 0, 18)
+    name.Size = UDim2.new(1, 0, 0, 16)
     name.BackgroundTransparency = 1
     name.Text = p.Name
     name.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -282,8 +308,8 @@ local function createESP(p)
     objs.name = name
 
     local dist = Instance.new("TextLabel", bb)
-    dist.Size = UDim2.new(1, 0, 0, 14)
-    dist.Position = UDim2.new(0, 0, 0, 18)
+    dist.Size = UDim2.new(1, 0, 0, 12)
+    dist.Position = UDim2.new(0, 0, 0, 16)
     dist.BackgroundTransparency = 1
     dist.TextColor3 = Color3.fromRGB(200, 230, 255)
     dist.TextStrokeTransparency = 0
@@ -294,7 +320,7 @@ local function createESP(p)
 
     local hp = Instance.new("TextLabel", bb)
     hp.Size = UDim2.new(1, 0, 0, 12)
-    hp.Position = UDim2.new(0, 0, 0, 30)
+    hp.Position = UDim2.new(0, 0, 0, 28)
     hp.BackgroundTransparency = 1
     hp.TextColor3 = Color3.fromRGB(120, 255, 140)
     hp.TextStrokeTransparency = 0
@@ -306,56 +332,78 @@ local function createESP(p)
     ESPObjects[p] = objs
 end
 
-RunService.RenderStepped:Connect(function()
-    local myRoot = getRoot(LP) if not myRoot then return end
-    for p, objs in pairs(ESPObjects) do
-        local char = p.Character
-        local hrp = getRoot(p)
-        local hum = getHum(p)
-        if char and hrp then
-            local d = (hrp.Position - myRoot.Position).Magnitude
-            if objs.dist then objs.dist.Text = string.format("%d studs", math.floor(d)) end
-            if objs.hp and hum then
-                local maxH = math.max(100, hum.MaxHealth)
-                local pct = math.clamp((hum.Health / maxH) * 100, 0, 100)
-                -- Fix: Don't show 0% if humanoid is still alive or waiting to respawn
-                if hum.Health > 0 or pct > 0 then
-                    objs.hp.Text = string.format("%d HP", math.floor(pct))
-                else
-                    objs.hp.Text = "DEAD"
+local function refreshAllESP()
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LP then
+            if Settings.ESP then createESP(p) else removeESP(p) end
+        end
+    end
+end
+
+task.spawn(function()
+    while task.wait(0.2) do
+        if Settings.ESP then
+            local myRoot = getRoot(LP)
+            if myRoot then
+                for p, objs in pairs(ESPObjects) do
+                    local char = p.Character
+                    local hrp = getRoot(p)
+                    local hum = getHum(p)
+                    if char and hrp then
+                        local d = (hrp.Position - myRoot.Position).Magnitude
+                        if objs.dist then objs.dist.Text = string.format("%d", math.floor(d)) end
+                        if objs.hp and hum then
+                            local maxH = math.max(100, hum.MaxHealth)
+                            local pct = math.clamp((hum.Health / maxH) * 100, 0, 100)
+                            objs.hp.Text = pct > 0 and string.format("%d%%", math.floor(pct)) or "DEAD"
+                        end
+                    end
                 end
             end
         end
     end
 end)
 
--- ── SPEED ───────────────────────────────────────────────────────────────────
+-- ── THROTTLED SPEED (Heartbeat but only changes when needed) ────────────────
+local currentSpeed = 16
+local currentJump = 50
 RunService.Heartbeat:Connect(function()
-    local hum = getHum(LP) if not hum then return end
-    if Settings.Speed then
-        hum.WalkSpeed = Settings.WalkSpeed
-        hum.JumpPower = Settings.JumpPower
-    else
-        if hum.WalkSpeed > 16 then hum.WalkSpeed = 16 end
-        if hum.JumpPower > 50 then hum.JumpPower = 50 end
+    local hum = getHum(LP)
+    if not hum then return end
+    local targetSpeed = Settings.Speed and Settings.WalkSpeed or 16
+    local targetJump = Settings.Speed and Settings.JumpPower or 50
+    if currentSpeed ~= targetSpeed then
+        hum.WalkSpeed = targetSpeed
+        currentSpeed = targetSpeed
+    end
+    if currentJump ~= targetJump then
+        hum.JumpPower = targetJump
+        currentJump = targetJump
     end
 end)
 
--- ── SIMPLE MOBILE/GUI FOR QUICK TOGGLES (FIXES RAYFIELD MISSING) ────────────
+LP.CharacterAdded:Connect(function()
+    currentSpeed = 16
+    currentJump = 50
+    task.wait(0.4)
+    refreshAllESP()
+end)
+
+-- ── COMPACT FALLBACK PANEL (mobile friendly) ────────────────────────────────
 local gui = Instance.new("ScreenGui", PG)
-gui.Name = "FadesControlPanel" gui.ResetOnSpawn = false
+gui.Name = "FadesPanel" gui.ResetOnSpawn = false
 
 local mainBtn = Instance.new("TextButton", gui)
-mainBtn.Size = UDim2.fromOffset(110, 40)
+mainBtn.Size = UDim2.fromOffset(100, 36)
 mainBtn.Position = UDim2.new(0.02, 0, 0.12, 0)
 mainBtn.BackgroundColor3 = Color3.fromRGB(240, 170, 20)
 mainBtn.TextColor3 = Color3.new(0, 0, 0)
 mainBtn.Text = "⚡ HUB"
 mainBtn.Font = Enum.Font.GothamBlack
-mainBtn.TextSize = 14
+mainBtn.TextSize = 13
 
 local panel = Instance.new("Frame", gui)
-panel.Size = UDim2.fromOffset(180, 260)
+panel.Size = UDim2.fromOffset(160, 220)
 panel.Position = UDim2.new(0.02, 0, 0.19, 0)
 panel.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
 panel.Visible = false
@@ -363,22 +411,24 @@ Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 8)
 
 mainBtn.MouseButton1Click:Connect(function() panel.Visible = not panel.Visible end)
 
+local y = 6
 local function addBtn(text, callback)
-    local y = #panel:GetChildren() * 38 + 8
     local b = Instance.new("TextButton", panel)
-    b.Size = UDim2.new(1, -12, 0, 34)
+    b.Size = UDim2.new(1, -12, 0, 30)
     b.Position = UDim2.new(0, 6, 0, y)
     b.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
     b.TextColor3 = Color3.new(1, 1, 1)
     b.Text = text
     b.Font = Enum.Font.GothamBold
-    b.TextSize = 12
-    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+    b.TextSize = 11
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 5)
     b.MouseButton1Click:Connect(callback)
+    y += 34
+    return b
 end
 
-local function makeToggle(label, getter, setter)
-    addBtn(label .. ": OFF", function(b)
+local function mkToggle(label, getter, setter)
+    local b = addBtn(label .. ": OFF", function()
         local new = not getter()
         setter(new)
         b.Text = label .. ": " .. (new and "ON" or "OFF")
@@ -386,28 +436,21 @@ local function makeToggle(label, getter, setter)
     end)
 end
 
-makeToggle("Kill Aura", function() return Settings.KillAura end, function(v) Settings.KillAura = v end)
-makeToggle("Silent Aim", function() return Settings.SilentAim end, function(v) Settings.SilentAim = v end)
-makeToggle("Aimbot", function() return Settings.Aimbot end, function(v) Settings.Aimbot = v end)
-makeToggle("ESP", function() return Settings.ESP end, function(v)
+mkToggle("Kill Aura", function() return Settings.KillAura end, function(v) Settings.KillAura = v end)
+mkToggle("Silent Aim", function() return Settings.SilentAim end, function(v) Settings.SilentAim = v end)
+mkToggle("Aimbot", function() return Settings.Aimbot end, function(v) Settings.Aimbot = v end)
+mkToggle("ESP", function() return Settings.ESP end, function(v)
     Settings.ESP = v
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= LP then
-            if v then createESP(p) else removeESP(p) end
-        end
-    end
+    refreshAllESP()
 end)
-makeToggle("Speed", function() return Settings.Speed end, function(v) Settings.Speed = v end)
+mkToggle("Speed", function() return Settings.Speed end, function(v) Settings.Speed = v end)
 
-addBtn("Scan Combat Remotes", function()
-    scanRemotes()
-    print("Found " .. tostring(#attackRemotes) .. " combat remotes.")
+addBtn("Rescan Remotes", function()
+    local count = scanRemotes()
+    print("Found " .. count .. " combat remotes.")
 end)
 
--- Initialize ESP for existing players
-for _, p in ipairs(Players:GetPlayers()) do
-    if p ~= LP and Settings.ESP then createESP(p) end
-end
+refreshAllESP()
 Players.PlayerAdded:Connect(function(p)
     p.CharacterAdded:Connect(function()
         task.wait(0.5)
