@@ -1,20 +1,10 @@
--- FREE_Fades_v5_DragFix.lua
--- Fixed: GUI and Kill Aura floating button are now draggable on mobile.
--- Kill Aura no-spam when no enemies, toggle sync fixed, optimized for OPPO A53.
--- Key: Key2026 | Discord: https://discord.gg/2TEW7KgCDw
-
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
-local GuiService = game:GetService("GuiService")
 
 local LP = Players.LocalPlayer
 local PG = LP:WaitForChild("PlayerGui")
-local Cam = Workspace.CurrentCamera
-
-local KEY = "Key2026"
-local DISCORD_LINK = "https://discord.gg/2TEW7KgCDw"
 
 local Settings = {
     KillAura = false,
@@ -30,104 +20,72 @@ local Settings = {
     Speed = false,
     WalkSpeed = 45,
     JumpPower = 75,
-    KeyVerified = false,
 }
 
--- ── DRAG HELPER ─────────────────────────────────────────────────────────────
-local function makeDraggable(frame)
-    local dragging, dragInput, dragStart, startPos
+local env = (typeof(getgenv) == "function" and getgenv()) or _G
+env.FadesSettings = Settings
+
+local function makeDraggable(frame, onClick)
+    local dragging = false
+    local moved = false
+    local dragStart = nil
+    local startPos = nil
+
     frame.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
             dragging = true
+            moved = false
             dragStart = input.Position
             startPos = frame.Position
-            input.Changed:Connect(function()
-                if input.UserInputState == Enum.UserInputState.End then
-                    dragging = false
-                end
-            end)
         end
     end)
-    frame.InputChanged:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-            dragInput = input
+
+    frame.InputEnded:Connect(function(input)
+        if not dragging then return end
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+            if not moved and onClick then
+                onClick()
+            end
         end
     end)
+
     UIS.InputChanged:Connect(function(input)
-        if dragging and input == dragInput then
+        if not dragging then return end
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
             local delta = input.Position - dragStart
-            frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+            if delta.Magnitude > 8 then
+                moved = true
+            end
+            if moved then
+                frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+            end
         end
     end)
 end
 
-local function getRoot(p) local c = p.Character return c and c:FindFirstChild("HumanoidRootPart") end
-local function getHum(p) local c = p.Character return c and c:FindFirstChildOfClass("Humanoid") end
-local function isEnemy(p) return p ~= LP end
+local function getRoot(p)
+    local c = p.Character
+    return c and c:FindFirstChild("HumanoidRootPart")
+end
 
--- ── KEY GATE ────────────────────────────────────────────────────────────────
-local keyGui = Instance.new("ScreenGui")
-keyGui.Name = "FadesKeyGate" keyGui.ResetOnSpawn = false keyGui.DisplayOrder = 200 keyGui.Parent = PG
-local blur = Instance.new("Frame", keyGui)
-blur.Size = UDim2.fromScale(1, 1) blur.BackgroundColor3 = Color3.new(0, 0, 0) blur.BackgroundTransparency = 0.3 blur.BorderSizePixel = 0
-local card = Instance.new("Frame", keyGui)
-card.Size = UDim2.fromOffset(340, 320) card.Position = UDim2.new(0.5, -170, 0.5, -160)
-card.BackgroundColor3 = Color3.fromRGB(12, 12, 18) card.BorderSizePixel = 0
-Instance.new("UICorner", card).CornerRadius = UDim.new(0, 14)
-local cs = Instance.new("UIStroke", card) cs.Color = Color3.fromRGB(255, 190, 40) cs.Thickness = 2
+local function getHum(p)
+    local c = p.Character
+    return c and c:FindFirstChildOfClass("Humanoid")
+end
 
-local header = Instance.new("TextLabel", card)
-header.Size = UDim2.new(1, 0, 0, 48) header.BackgroundColor3 = Color3.fromRGB(240, 170, 20) header.BorderSizePixel = 0
-header.Text = "👊 FREE FADES v5 👊" header.TextColor3 = Color3.new(0, 0, 0) header.Font = Enum.Font.GothamBlack header.TextSize = 15 header.ZIndex = 2
+local function isEnemy(p)
+    return p ~= LP
+end
 
-local desc = Instance.new("TextLabel", card)
-desc.Size = UDim2.new(1, -30, 0, 36) desc.Position = UDim2.new(0, 15, 0, 56) desc.BackgroundTransparency = 1
-desc.Text = "Join Discord, grab key in #get-key, paste below." desc.TextColor3 = Color3.fromRGB(200, 200, 220) desc.Font = Enum.Font.Gotham desc.TextSize = 12 desc.TextWrapped = true desc.ZIndex = 2
+local function getTargetPart(p)
+    local c = p.Character
+    if not c then return nil end
+    return c:FindFirstChild(Settings.TargetPart) or c:FindFirstChild("HumanoidRootPart")
+end
 
-local discordBtn = Instance.new("TextButton", card)
-discordBtn.Size = UDim2.new(1, -30, 0, 36) discordBtn.Position = UDim2.new(0, 15, 0, 98)
-discordBtn.BackgroundColor3 = Color3.fromRGB(88, 101, 242) discordBtn.TextColor3 = Color3.new(1, 1, 1)
-discordBtn.Text = "🔗 JOIN DISCORD & COPY LINK" discordBtn.Font = Enum.Font.GothamBold discordBtn.TextSize = 13
-Instance.new("UICorner", discordBtn).CornerRadius = UDim.new(0, 8) discordBtn.ZIndex = 2
-
-local input = Instance.new("TextBox", card)
-input.Size = UDim2.new(1, -30, 0, 38) input.Position = UDim2.new(0, 15, 0, 144)
-input.BackgroundColor3 = Color3.fromRGB(22, 22, 32) input.TextColor3 = Color3.new(1, 1, 1)
-input.PlaceholderText = "Paste key..." input.PlaceholderColor3 = Color3.fromRGB(120, 120, 140)
-input.Text = "" input.ClearTextOnFocus = false input.Font = Enum.Font.GothamBold input.TextSize = 13
-Instance.new("UICorner", input).CornerRadius = UDim.new(0, 8) input.ZIndex = 2
-
-local submit = Instance.new("TextButton", card)
-submit.Size = UDim2.new(1, -30, 0, 40) submit.Position = UDim2.new(0, 15, 0, 192)
-submit.BackgroundColor3 = Color3.fromRGB(40, 160, 90) submit.TextColor3 = Color3.new(1, 1, 1)
-submit.Text = "✔ SUBMIT KEY" submit.Font = Enum.Font.GothamBold submit.TextSize = 15
-Instance.new("UICorner", submit).CornerRadius = UDim.new(0, 8) submit.ZIndex = 2
-
-local feedback = Instance.new("TextLabel", card)
-feedback.Size = UDim2.new(1, -30, 0, 34) feedback.Position = UDim2.new(0, 15, 0, 244)
-feedback.BackgroundTransparency = 1 feedback.Text = "" feedback.TextColor3 = Color3.fromRGB(255, 100, 100)
-feedback.Font = Enum.Font.Gotham feedback.TextSize = 12 feedback.TextWrapped = true feedback.ZIndex = 2
-
-discordBtn.MouseButton1Click:Connect(function()
-    pcall(function() setclipboard(DISCORD_LINK) end)
-    pcall(function() GuiService:OpenUrl(DISCORD_LINK) end)
-    feedback.Text = "Link copied! Join Discord for key." feedback.TextColor3 = Color3.fromRGB(120, 200, 255)
-end)
-
-submit.MouseButton1Click:Connect(function()
-    if tostring(input.Text) == KEY then
-        Settings.KeyVerified = true
-        feedback.Text = "Key accepted! Loading..." feedback.TextColor3 = Color3.fromRGB(120, 255, 140)
-        task.delay(0.5, function() keyGui:Destroy() end)
-    else
-        feedback.Text = "Wrong key. Check #get-key." feedback.TextColor3 = Color3.fromRGB(255, 80, 80)
-    end
-end)
-
-repeat task.wait(0.1) until Settings.KeyVerified
-
--- ── REMOTE SCAN ─────────────────────────────────────────────────────────────
 local attackRemotes = {}
+
 local function scanRemotes()
     attackRemotes = {}
     for _, v in ipairs(game:GetDescendants()) do
@@ -144,14 +102,9 @@ local function scanRemotes()
     end
     return #attackRemotes
 end
+
 scanRemotes()
 
-local function getTargetPart(p)
-    local c = p.Character if not c then return nil end
-    return c:FindFirstChild(Settings.TargetPart) or c:FindFirstChild("HumanoidRootPart")
-end
-
--- ── KILL AURA (NO SPAM) ─────────────────────────────────────────────────────
 local function attackPlayer(target)
     if not target then return end
     local part = getTargetPart(target)
@@ -160,8 +113,11 @@ local function attackPlayer(target)
 
     for _, r in ipairs(attackRemotes) do
         pcall(function()
-            if r:IsA("RemoteEvent") then r:FireServer(tChar, part, part.Position)
-            else r:InvokeServer(tChar, part, part.Position) end
+            if r:IsA("RemoteEvent") then
+                r:FireServer(tChar, part, part.Position)
+            else
+                r:InvokeServer(tChar, part, part.Position)
+            end
         end)
     end
 
@@ -193,15 +149,17 @@ task.spawn(function()
                         end
                     end
                 end
-                if not hitAny then task.wait(0.15) end
+                if not hitAny then
+                    task.wait(0.15)
+                end
             end
         end
     end
 end)
 
--- ── SILENT AIM ──────────────────────────────────────────────────────────────
 local function nearestTarget(maxDist)
-    local myRoot = getRoot(LP) if not myRoot then return nil end
+    local myRoot = getRoot(LP)
+    if not myRoot then return nil end
     local best, bestD = nil, maxDist or math.huge
     for _, p in ipairs(Players:GetPlayers()) do
         if isEnemy(p) then
@@ -209,38 +167,49 @@ local function nearestTarget(maxDist)
             local hum = getHum(p)
             if hrp and hum and hum.Health > 0 then
                 local d = (hrp.Position - myRoot.Position).Magnitude
-                if d < bestD then best = p bestD = d end
+                if d < bestD then
+                    best = p
+                    bestD = d
+                end
             end
         end
     end
     return best
 end
 
-local hooked = false
-if not hooked then
-    hooked = true
-    pcall(function()
+if not env.FadesSilentAimHooked then
+    local ok = pcall(function()
         local mt = getrawmetatable(game)
         local old = mt.__namecall
         setreadonly(mt, false)
         mt.__namecall = newcclosure(function(self, ...)
             local m = getnamecallmethod()
-            if Settings.SilentAim and (m == "FireServer" or m == "InvokeServer") then
+            local current = env.FadesSettings
+            if current and current.SilentAim and (m == "FireServer" or m == "InvokeServer") then
                 local n = tostring(self):lower()
                 if (n:find("hit") or n:find("attack") or n:find("punch") or n:find("damage")
                     or n:find("swing") or n:find("stomp") or n:find("slap") or n:find("fade")) then
-                    local target = nearestTarget(Settings.SilentRange)
+                    local target = nearestTarget(current.SilentRange)
                     if target then
                         local part = getTargetPart(target)
-                        if part then
+                        local tChar = target.Character
+                        if part and tChar then
                             local args = {...}
+                            local myChar = LP.Character
                             for i, v in ipairs(args) do
                                 if typeof(v) == "Instance" then
-                                    if v:IsDescendantOf(LP.Character) then args[i] = target.Character
-                                    elseif v:IsA("BasePart") then args[i] = part end
-                                elseif typeof(v) == "Vector3" then args[i] = part.Position
-                                elseif typeof(v) == "CFrame" then args[i] = part.CFrame
-                                elseif typeof(v) == "string" and v == LP.Name then args[i] = target.Name end
+                                    if myChar and v:IsDescendantOf(myChar) then
+                                        args[i] = tChar
+                                    elseif v:IsA("BasePart") then
+                                        args[i] = part
+                                    end
+                                elseif typeof(v) == "Vector3" then
+                                    args[i] = part.Position
+                                elseif typeof(v) == "CFrame" then
+                                    args[i] = part.CFrame
+                                elseif typeof(v) == "string" and v == LP.Name then
+                                    args[i] = target.Name
+                                end
                             end
                             return old(self, table.unpack(args))
                         end
@@ -251,20 +220,23 @@ if not hooked then
         end)
         setreadonly(mt, true)
     end)
+    env.FadesSilentAimHooked = ok
 end
 
--- ── AIMBOT ──────────────────────────────────────────────────────────────────
-local function findAimbotTarget()
-    local center = Vector2.new(Cam.ViewportSize.X / 2, Cam.ViewportSize.Y / 2)
+local function findAimbotTarget(cam)
+    local center = Vector2.new(cam.ViewportSize.X / 2, cam.ViewportSize.Y / 2)
     local best, bestD = nil, Settings.FOV
     for _, p in ipairs(Players:GetPlayers()) do
         if isEnemy(p) then
             local part = getTargetPart(p)
             if part then
-                local sp, on = Cam:WorldToViewportPoint(part.Position)
+                local sp, on = cam:WorldToViewportPoint(part.Position)
                 if on then
                     local d = (Vector2.new(sp.X, sp.Y) - center).Magnitude
-                    if d < bestD then best = part bestD = d end
+                    if d < bestD then
+                        best = part
+                        bestD = d
+                    end
                 end
             end
         end
@@ -273,43 +245,73 @@ local function findAimbotTarget()
 end
 
 RunService.RenderStepped:Connect(function()
-    if Settings.Aimbot and UIS:IsKeyDown(Enum.KeyCode.RightShift) then
-        local target = findAimbotTarget()
+    if Settings.Aimbot then
+        local cam = Workspace.CurrentCamera
+        if not cam then return end
+        local target = findAimbotTarget(cam)
         if target then
-            Cam.CFrame = Cam.CFrame:Lerp(CFrame.lookAt(Cam.CFrame.Position, target.Position), 1 - Settings.Smoothness)
+            cam.CFrame = cam.CFrame:Lerp(CFrame.lookAt(cam.CFrame.Position, target.Position), 1 - Settings.Smoothness)
         end
     end
 end)
 
--- ── ESP ─────────────────────────────────────────────────────────────────────
 local ESPObjects = {}
+
 local function removeESP(p)
-    local o = ESPObjects[p] if not o then return end
-    for _, obj in pairs(o) do pcall(function() obj:Destroy() end) end
+    local o = ESPObjects[p]
+    if not o then return end
+    for _, obj in pairs(o) do
+        pcall(function() obj:Destroy() end)
+    end
     ESPObjects[p] = nil
 end
+
 local function createESP(p)
     if p == LP or ESPObjects[p] then return end
-    local char = p.Character if not char then return end
-    local head = char:FindFirstChild("Head") if not head then return end
+    local char = p.Character
+    if not char then return end
+    local head = char:FindFirstChild("Head")
+    if not head then return end
+
     local objs = {}
+
     local bb = Instance.new("BillboardGui")
-    bb.Adornee = head bb.Size = UDim2.new(0, 140, 0, 36)
-    bb.StudsOffset = Vector3.new(0, 2.8, 0) bb.AlwaysOnTop = true bb.Parent = head
+    bb.Adornee = head
+    bb.Size = UDim2.new(0, 140, 0, 40)
+    bb.StudsOffset = Vector3.new(0, 2.8, 0)
+    bb.AlwaysOnTop = true
+    bb.Parent = head
+    objs.bb = bb
+
     local name = Instance.new("TextLabel", bb)
-    name.Size = UDim2.new(1, 0, 0, 16) name.BackgroundTransparency = 1 name.Text = p.Name
-    name.TextColor3 = Color3.fromRGB(255, 255, 255) name.TextStrokeTransparency = 0
-    name.TextScaled = true name.Font = Enum.Font.GothamBold name.Parent = bb
+    name.Size = UDim2.new(1, 0, 0, 16)
+    name.BackgroundTransparency = 1
+    name.Text = p.Name
+    name.TextColor3 = Color3.fromRGB(255, 255, 255)
+    name.TextStrokeTransparency = 0
+    name.TextScaled = true
+    name.Font = Enum.Font.GothamBold
+
     local dist = Instance.new("TextLabel", bb)
-    dist.Size = UDim2.new(1, 0, 0, 12) dist.Position = UDim2.new(0, 0, 0, 16)
-    dist.BackgroundTransparency = 1 dist.TextColor3 = Color3.fromRGB(200, 230, 255)
-    dist.TextStrokeTransparency = 0 dist.TextScaled = true dist.Font = Enum.Font.Gotham
-    dist.Parent = bb objs.dist = dist
+    dist.Size = UDim2.new(1, 0, 0, 12)
+    dist.Position = UDim2.new(0, 0, 0, 16)
+    dist.BackgroundTransparency = 1
+    dist.TextColor3 = Color3.fromRGB(200, 230, 255)
+    dist.TextStrokeTransparency = 0
+    dist.TextScaled = true
+    dist.Font = Enum.Font.Gotham
+    objs.dist = dist
+
     local hp = Instance.new("TextLabel", bb)
-    hp.Size = UDim2.new(1, 0, 0, 10) hp.Position = UDim2.new(0, 0, 0, 26)
-    hp.BackgroundTransparency = 1 hp.TextColor3 = Color3.fromRGB(120, 255, 140)
-    hp.TextStrokeTransparency = 0 hp.TextScaled = true hp.Font = Enum.Font.Gotham
-    hp.Parent = bb objs.hp = hp
+    hp.Size = UDim2.new(1, 0, 0, 10)
+    hp.Position = UDim2.new(0, 0, 0, 26)
+    hp.BackgroundTransparency = 1
+    hp.TextColor3 = Color3.fromRGB(120, 255, 140)
+    hp.TextStrokeTransparency = 0
+    hp.TextScaled = true
+    hp.Font = Enum.Font.Gotham
+    objs.hp = hp
+
     ESPObjects[p] = objs
 end
 
@@ -317,8 +319,15 @@ task.spawn(function()
     while task.wait(0.25) do
         if Settings.ESP then
             for _, p in ipairs(Players:GetPlayers()) do
-                if p ~= LP and not ESPObjects[p] and p.Character then createESP(p) end
+                if p ~= LP then
+                    local objs = ESPObjects[p]
+                    if (not objs or not objs.bb.Parent) and p.Character and p.Character:FindFirstChild("Head") then
+                        removeESP(p)
+                        createESP(p)
+                    end
+                end
             end
+
             local myRoot = getRoot(LP)
             if myRoot then
                 for p, objs in pairs(ESPObjects) do
@@ -337,35 +346,39 @@ task.spawn(function()
     end
 end)
 
--- ── SPEED ───────────────────────────────────────────────────────────────────
+Players.PlayerRemoving:Connect(function(p)
+    removeESP(p)
+end)
+
 local currentSpeed, currentJump = 16, 50
+
 RunService.Heartbeat:Connect(function()
-    local hum = getHum(LP) if not hum then return end
+    local hum = getHum(LP)
+    if not hum then return end
     local spd = Settings.Speed and Settings.WalkSpeed or 16
     local jmp = Settings.Speed and Settings.JumpPower or 50
-    if currentSpeed ~= spd then hum.WalkSpeed = spd currentSpeed = spd end
-    if currentJump ~= jmp then hum.JumpPower = jmp currentJump = jmp end
+    if currentSpeed ~= spd then
+        hum.WalkSpeed = spd
+        currentSpeed = spd
+    end
+    if currentJump ~= jmp then
+        hum.JumpPower = jmp
+        currentJump = jmp
+    end
 end)
 
 LP.CharacterAdded:Connect(function()
     currentSpeed, currentJump = 16, 50
-    task.wait(0.4)
 end)
 
--- ── MOBILE PANEL + FLOATING DRAGGABLE BUTTONS ──────────────────────────────
-local gui = Instance.new("ScreenGui", PG)
-gui.Name = "FadesPanel" gui.ResetOnSpawn = false
+local oldGui = PG:FindFirstChild("FadesPanel")
+if oldGui then oldGui:Destroy() end
+local oldGate = PG:FindFirstChild("FadesKeyGate")
+if oldGate then oldGate:Destroy() end
 
--- Draggable main HUB button
-local mainBtn = Instance.new("TextButton", gui)
-mainBtn.Size = UDim2.fromOffset(100, 36)
-mainBtn.Position = UDim2.new(0.02, 0, 0.12, 0)
-mainBtn.BackgroundColor3 = Color3.fromRGB(240, 170, 20)
-mainBtn.TextColor3 = Color3.new(0, 0, 0)
-mainBtn.Text = "⚡ HUB"
-mainBtn.Font = Enum.Font.GothamBlack mainBtn.TextSize = 13
-Instance.new("UICorner", mainBtn).CornerRadius = UDim.new(0, 6)
-makeDraggable(mainBtn)
+local gui = Instance.new("ScreenGui", PG)
+gui.Name = "FadesPanel"
+gui.ResetOnSpawn = false
 
 local panel = Instance.new("Frame", gui)
 panel.Size = UDim2.fromOffset(170, 290)
@@ -375,53 +388,19 @@ panel.Visible = false
 Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 8)
 makeDraggable(panel)
 
-mainBtn.MouseButton1Click:Connect(function() panel.Visible = not panel.Visible end)
-
-local y = 6
-local panelToggles = {}
-local function addBtn(text, callback)
-    local b = Instance.new("TextButton", panel)
-    b.Size = UDim2.new(1, -12, 0, 30)
-    b.Position = UDim2.new(0, 6, 0, y)
-    b.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
-    b.TextColor3 = Color3.new(1, 1, 1)
-    b.Text = text b.Font = Enum.Font.GothamBold b.TextSize = 11
-    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 5)
-    b.MouseButton1Click:Connect(callback)
-    y += 34
-    return b
-end
-
-local function mkToggle(label, key, setter)
-    local b = addBtn(label .. ": OFF", function()
-        local new = not Settings[key]
-        Settings[key] = new
-        setter(new)
-        b.Text = label .. ": " .. (new and "ON" or "OFF")
-        b.BackgroundColor3 = new and Color3.fromRGB(40, 140, 70) or Color3.fromRGB(35, 35, 45)
-    end)
-    panelToggles[key] = b
-    return b
-end
-
-mkToggle("Kill Aura", "KillAura", function() end)
-mkToggle("Silent Aim", "SilentAim", function() end)
-mkToggle("Aimbot", "Aimbot", function() end)
-mkToggle("ESP", "ESP", function(v)
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= LP then
-            if v then createESP(p) else removeESP(p) end
-        end
-    end
-end)
-mkToggle("Speed", "Speed", function() end)
-
-addBtn("Rescan Remotes", function()
-    local c = scanRemotes()
-    print("Found " .. c .. " remotes.")
+local mainBtn = Instance.new("TextButton", gui)
+mainBtn.Size = UDim2.fromOffset(100, 36)
+mainBtn.Position = UDim2.new(0.02, 0, 0.12, 0)
+mainBtn.BackgroundColor3 = Color3.fromRGB(240, 170, 20)
+mainBtn.TextColor3 = Color3.new(0, 0, 0)
+mainBtn.Text = "⚡ HUB"
+mainBtn.Font = Enum.Font.GothamBlack
+mainBtn.TextSize = 13
+Instance.new("UICorner", mainBtn).CornerRadius = UDim.new(0, 6)
+makeDraggable(mainBtn, function()
+    panel.Visible = not panel.Visible
 end)
 
--- Floating Kill Aura button (draggable!)
 local floatBtn = Instance.new("TextButton", gui)
 floatBtn.Size = UDim2.fromOffset(80, 80)
 floatBtn.Position = UDim2.new(0.85, 0, 0.45, 0)
@@ -431,45 +410,85 @@ floatBtn.Text = "KILL AURA\nOFF"
 floatBtn.Font = Enum.Font.GothamBlack
 floatBtn.TextSize = 11
 Instance.new("UICorner", floatBtn).CornerRadius = UDim.new(1, 0)
-makeDraggable(floatBtn)
 
--- Distinguish drag from click on floatBtn
-local floatStartPos
-local floatDragged = false
-floatBtn.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        floatStartPos = input.Position
-        floatDragged = false
+local panelToggles = {}
+local panelLabels = {}
+
+local function syncToggles()
+    for key, b in pairs(panelToggles) do
+        local label = panelLabels[key]
+        local state = Settings[key]
+        b.Text = label .. ": " .. (state and "ON" or "OFF")
+        b.BackgroundColor3 = state and Color3.fromRGB(40, 140, 70) or Color3.fromRGB(35, 35, 45)
     end
+    if Settings.KillAura then
+        floatBtn.Text = "KILL AURA\nON"
+        floatBtn.BackgroundColor3 = Color3.fromRGB(40, 140, 70)
+    else
+        floatBtn.Text = "KILL AURA\nOFF"
+        floatBtn.BackgroundColor3 = Color3.fromRGB(180, 30, 30)
+    end
+end
+
+makeDraggable(floatBtn, function()
+    Settings.KillAura = not Settings.KillAura
+    syncToggles()
 end)
-floatBtn.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        if floatStartPos and (input.Position - floatStartPos).Magnitude < 5 then
-            -- It's a tap, not a drag
-            Settings.KillAura = not Settings.KillAura
-            floatBtn.Text = "KILL AURA\n" .. (Settings.KillAura and "ON" or "OFF")
-            floatBtn.BackgroundColor3 = Settings.KillAura and Color3.fromRGB(40, 140, 70) or Color3.fromRGB(180, 30, 30)
-            if panelToggles["KillAura"] then
-                panelToggles["KillAura"].Text = "Kill Aura: " .. (Settings.KillAura and "ON" or "OFF")
-                panelToggles["KillAura"].BackgroundColor3 = Settings.KillAura and Color3.fromRGB(40, 140, 70) or Color3.fromRGB(35, 35, 45)
-            end
+
+local y = 6
+
+local function addBtn(text, callback)
+    local b = Instance.new("TextButton", panel)
+    b.Size = UDim2.new(1, -12, 0, 30)
+    b.Position = UDim2.new(0, 6, 0, y)
+    b.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+    b.TextColor3 = Color3.new(1, 1, 1)
+    b.Text = text
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 11
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 5)
+    b.MouseButton1Click:Connect(callback)
+    y += 34
+    return b
+end
+
+local function mkToggle(label, key, onChanged)
+    local b
+    b = addBtn(label .. ": OFF", function()
+        Settings[key] = not Settings[key]
+        if onChanged then onChanged(Settings[key]) end
+        syncToggles()
+    end)
+    panelToggles[key] = b
+    panelLabels[key] = label
+    return b
+end
+
+mkToggle("Kill Aura", "KillAura")
+mkToggle("Silent Aim", "SilentAim")
+mkToggle("Aimbot", "Aimbot")
+mkToggle("ESP", "ESP", function(enabled)
+    if enabled then
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LP then createESP(p) end
+        end
+    else
+        for _, p in ipairs(Players:GetPlayers()) do
+            removeESP(p)
         end
     end
 end)
+mkToggle("Speed", "Speed")
 
--- Sync all toggles periodically to prevent desync
-task.spawn(function()
-    while task.wait(1) do
-        for key, b in pairs(panelToggles) do
-            local label = b.Text:match("^(.+):")
-            if label then
-                local state = Settings[key]
-                b.Text = label .. ": " .. (state and "ON" or "OFF")
-                b.BackgroundColor3 = state and Color3.fromRGB(40, 140, 70) or Color3.fromRGB(35, 35, 45)
-            end
-        end
-    end
+addBtn("Rescan Remotes", function()
+    local c = scanRemotes()
+    print("Found " .. c .. " remotes.")
 end)
 
--- Initialize ESP for all current players
-for _, p in ipairs(Players:Get
+syncToggles()
+
+for _, p in ipairs(Players:GetPlayers()) do
+    if p ~= LP and Settings.ESP then
+        createESP(p)
+    end
+end
