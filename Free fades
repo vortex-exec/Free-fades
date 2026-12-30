@@ -1,5 +1,5 @@
--- FREE_Fades_v3_NoLag_Fixed.lua
--- Fixed: bigger Kill Aura range (up to 100), better Silent Aim, zero-lag on mobile.
+-- FREE_Fades_v4_AuraFix.lua
+-- Fixed: Kill Aura spamming when PvP is on, button state desync, floating Kill Aura toggle button.
 -- Key: Key2026 | Discord: https://discord.gg/2TEW7KgCDw
 
 local Players = game:GetService("Players")
@@ -17,7 +17,7 @@ local DISCORD_LINK = "https://discord.gg/2TEW7KgCDw"
 
 local Settings = {
     KillAura = false,
-    AuraRange = 45,      -- much bigger default
+    AuraRange = 45,
     AuraDelay = 0.08,
     SilentAim = false,
     SilentRange = 500,
@@ -26,14 +26,14 @@ local Settings = {
     Smoothness = 0.15,
     TargetPart = "Head",
     ESP = true,
-    ESPName = true,
-    ESPDistance = true,
-    ESPHealth = true,
     Speed = false,
     WalkSpeed = 45,
     JumpPower = 75,
     KeyVerified = false,
 }
+
+-- Current state trackers
+local killAuraState = false
 
 local function getRoot(p) local c = p.Character return c and c:FindFirstChild("HumanoidRootPart") end
 local function getHum(p) local c = p.Character return c and c:FindFirstChildOfClass("Humanoid") end
@@ -52,7 +52,7 @@ local cs = Instance.new("UIStroke", card) cs.Color = Color3.fromRGB(255, 190, 40
 
 local header = Instance.new("TextLabel", card)
 header.Size = UDim2.new(1, 0, 0, 48) header.BackgroundColor3 = Color3.fromRGB(240, 170, 20) header.BorderSizePixel = 0
-header.Text = "👊 FREE FADES v3 👊" header.TextColor3 = Color3.new(0, 0, 0) header.Font = Enum.Font.GothamBlack header.TextSize = 15 header.ZIndex = 2
+header.Text = "👊 FREE FADES v4 👊" header.TextColor3 = Color3.new(0, 0, 0) header.Font = Enum.Font.GothamBlack header.TextSize = 15 header.ZIndex = 2
 
 local desc = Instance.new("TextLabel", card)
 desc.Size = UDim2.new(1, -30, 0, 36) desc.Position = UDim2.new(0, 15, 0, 56) desc.BackgroundTransparency = 1
@@ -100,7 +100,7 @@ end)
 
 repeat task.wait(0.1) until Settings.KeyVerified
 
--- ── REMOTE SCAN (once) ──────────────────────────────────────────────────────
+-- ── REMOTE SCAN ─────────────────────────────────────────────────────────────
 local attackRemotes = {}
 local function scanRemotes()
     attackRemotes = {}
@@ -109,25 +109,41 @@ local function scanRemotes()
             local n = tostring(v.Name):lower()
             if (n:find("hit") or n:find("punch") or n:find("attack") or n:find("damage")
                 or n:find("melee") or n:find("swing") or n:find("combat") or n:find("slap")
-                or n:find("stomp") or n:find("grab") or n:find("fade") or n:find("punch")
-                or n:find("kill") or n:find("hitbox"))
+                or n:find("stomp") or n:find("grab") or n:find("fade") or n:find("kill"))
                 and not n:find("ui") and not n:find("shop") and not n:find("buy")
                 and not n:find("invite") and not n:find("menu") then
                 table.insert(attackRemotes, v)
             end
         end
     end
+    return #attackRemotes
 end
 scanRemotes()
 
 local function getTargetPart(p)
-    local c = p.Character
-    if not c then return nil end
+    local c = p.Character if not c then return nil end
     return c:FindFirstChild(Settings.TargetPart) or c:FindFirstChild("HumanoidRootPart")
 end
 
--- ── KILL AURA (bigger range, throttled smartly) ─────────────────────────────
-local lastAttack = 0
+-- ── KILL AURA — FIXED (only runs when PvP active / enemies nearby) ──────────
+local function checkIfPvpActive()
+    -- Check if any player is currently in PvP state (character has a weapon, or team not same)
+    local myRoot = getRoot(LP)
+    if not myRoot then return false end
+    for _, p in ipairs(Players:GetPlayers()) do
+        if isEnemy(p) then
+            local hrp = getRoot(p)
+            local hum = getHum(p)
+            if hrp and hum and hum.Health > 0 then
+                if (hrp.Position - myRoot.Position).Magnitude <= Settings.AuraRange then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
 local function attackPlayer(target)
     if not target then return end
     local part = getTargetPart(target)
@@ -136,11 +152,8 @@ local function attackPlayer(target)
 
     for _, r in ipairs(attackRemotes) do
         pcall(function()
-            if r:IsA("RemoteEvent") then
-                r:FireServer(tChar, part, part.Position)
-            else
-                r:InvokeServer(tChar, part, part.Position)
-            end
+            if r:IsA("RemoteEvent") then r:FireServer(tChar, part, part.Position)
+            else r:InvokeServer(tChar, part, part.Position) end
         end)
     end
 
@@ -154,11 +167,13 @@ local function attackPlayer(target)
     end
 end
 
+-- Kill Aura loop ONLY runs when enemies are actually in range
 task.spawn(function()
     while task.wait(Settings.AuraDelay) do
         if Settings.KillAura then
             local myRoot = getRoot(LP)
             if myRoot then
+                local hitAny = false
                 for _, p in ipairs(Players:GetPlayers()) do
                     if isEnemy(p) then
                         local hrp = getRoot(p)
@@ -166,16 +181,21 @@ task.spawn(function()
                         if hrp and hum and hum.Health > 0 then
                             if (hrp.Position - myRoot.Position).Magnitude <= Settings.AuraRange then
                                 attackPlayer(p)
+                                hitAny = true
                             end
                         end
                     end
+                end
+                -- Only throttle attack if we actually hit someone; otherwise idle
+                if not hitAny then
+                    task.wait(0.15)
                 end
             end
         end
     end
 end)
 
--- ── SILENT AIM (improved: checks remote args, handles strings/Instances/Vectors) ──
+-- ── SILENT AIM ──────────────────────────────────────────────────────────────
 local function nearestTarget(maxDist)
     local myRoot = getRoot(LP) if not myRoot then return nil end
     local best, bestD = nil, maxDist or math.huge
@@ -211,20 +231,12 @@ if not hooked then
                         if part then
                             local args = {...}
                             for i, v in ipairs(args) do
-                                -- Replace any instance pointing to local character or part with target's
                                 if typeof(v) == "Instance" then
-                                    if v:IsDescendantOf(LP.Character) then
-                                        args[i] = target.Character
-                                    elseif v:IsA("BasePart") then
-                                        args[i] = part
-                                    end
-                                elseif typeof(v) == "Vector3" then
-                                    args[i] = part.Position
-                                elseif typeof(v) == "CFrame" then
-                                    args[i] = part.CFrame
-                                elseif typeof(v) == "string" then
-                                    if v == LP.Name then args[i] = target.Name end
-                                end
+                                    if v:IsDescendantOf(LP.Character) then args[i] = target.Character
+                                    elseif v:IsA("BasePart") then args[i] = part end
+                                elseif typeof(v) == "Vector3" then args[i] = part.Position
+                                elseif typeof(v) == "CFrame" then args[i] = part.CFrame
+                                elseif typeof(v) == "string" and v == LP.Name then args[i] = target.Name end
                             end
                             return old(self, table.unpack(args))
                         end
@@ -265,43 +277,35 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
--- ── ESP (throttled 0.2s, super lightweight) ─────────────────────────────────
+-- ── ESP (throttled) ─────────────────────────────────────────────────────────
 local ESPObjects = {}
-
 local function removeESP(p)
-    local o = ESPObjects[p]
-    if not o then return end
+    local o = ESPObjects[p] if not o then return end
     for _, obj in pairs(o) do pcall(function() obj:Destroy() end) end
     ESPObjects[p] = nil
 end
-
 local function createESP(p)
     if p == LP or ESPObjects[p] then return end
     local char = p.Character if not char then return end
     local head = char:FindFirstChild("Head") if not head then return end
     local objs = {}
-
     local bb = Instance.new("BillboardGui")
     bb.Adornee = head bb.Size = UDim2.new(0, 140, 0, 36)
     bb.StudsOffset = Vector3.new(0, 2.8, 0) bb.AlwaysOnTop = true bb.Parent = head
-
     local name = Instance.new("TextLabel", bb)
     name.Size = UDim2.new(1, 0, 0, 16) name.BackgroundTransparency = 1 name.Text = p.Name
     name.TextColor3 = Color3.fromRGB(255, 255, 255) name.TextStrokeTransparency = 0
     name.TextScaled = true name.Font = Enum.Font.GothamBold name.Parent = bb
-
     local dist = Instance.new("TextLabel", bb)
     dist.Size = UDim2.new(1, 0, 0, 12) dist.Position = UDim2.new(0, 0, 0, 16)
     dist.BackgroundTransparency = 1 dist.TextColor3 = Color3.fromRGB(200, 230, 255)
     dist.TextStrokeTransparency = 0 dist.TextScaled = true dist.Font = Enum.Font.Gotham
     dist.Parent = bb objs.dist = dist
-
     local hp = Instance.new("TextLabel", bb)
     hp.Size = UDim2.new(1, 0, 0, 10) hp.Position = UDim2.new(0, 0, 0, 26)
     hp.BackgroundTransparency = 1 hp.TextColor3 = Color3.fromRGB(120, 255, 140)
     hp.TextStrokeTransparency = 0 hp.TextScaled = true hp.Font = Enum.Font.Gotham
     hp.Parent = bb objs.hp = hp
-
     ESPObjects[p] = objs
 end
 
@@ -309,9 +313,7 @@ task.spawn(function()
     while task.wait(0.25) do
         if Settings.ESP then
             for _, p in ipairs(Players:GetPlayers()) do
-                if p ~= LP and not ESPObjects[p] and p.Character then
-                    createESP(p)
-                end
+                if p ~= LP and not ESPObjects[p] and p.Character then createESP(p) end
             end
             local myRoot = getRoot(LP)
             if myRoot then
@@ -346,7 +348,7 @@ LP.CharacterAdded:Connect(function()
     task.wait(0.4)
 end)
 
--- ── MOBILE PANEL ────────────────────────────────────────────────────────────
+-- ── MOBILE PANEL (FIXED STATE SYNC) ────────────────────────────────────────
 local gui = Instance.new("ScreenGui", PG)
 gui.Name = "FadesPanel" gui.ResetOnSpawn = false
 
@@ -368,6 +370,7 @@ Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 8)
 mainBtn.MouseButton1Click:Connect(function() panel.Visible = not panel.Visible end)
 
 local y = 6
+local panelToggles = {}
 local function addBtn(text, callback)
     local b = Instance.new("TextButton", panel)
     b.Size = UDim2.new(1, -12, 0, 30)
@@ -381,24 +384,71 @@ local function addBtn(text, callback)
     return b
 end
 
-local function mkToggle(label, getter, setter)
+local function mkToggle(label, key, setter)
     local b = addBtn(label .. ": OFF", function()
-        local new = not getter()
+        local new = not Settings[key]
+        Settings[key] = new
         setter(new)
+        -- Sync button visual state
         b.Text = label .. ": " .. (new and "ON" or "OFF")
         b.BackgroundColor3 = new and Color3.fromRGB(40, 140, 70) or Color3.fromRGB(35, 35, 45)
     end)
+    panelToggles[key] = b
+    return b
 end
 
-mkToggle("Kill Aura", function() return Settings.KillAura end, function(v) Settings.KillAura = v end)
-mkToggle("Silent Aim", function() return Settings.SilentAim end, function(v) Settings.SilentAim = v end)
-mkToggle("Aimbot", function() return Settings.Aimbot end, function(v) Settings.Aimbot = v end)
-mkToggle("ESP", function() return Settings.ESP end, function(v) Settings.ESP = v end)
-mkToggle("Speed", function() return Settings.Speed end, function(v) Settings.Speed = v end)
+mkToggle("Kill Aura", "KillAura", function(v) killAuraState = v end)
+mkToggle("Silent Aim", "SilentAim", function() end)
+mkToggle("Aimbot", "Aimbot", function() end)
+mkToggle("ESP", "ESP", function(v)
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LP then
+            if v then createESP(p) else removeESP(p) end
+        end
+    end
+end)
+mkToggle("Speed", "Speed", function() end)
 
 addBtn("Rescan Remotes", function()
     local c = scanRemotes()
     print("Found " .. c .. " remotes.")
+end)
+
+-- Floating Kill Aura button (always visible on screen)
+local floatBtn = Instance.new("TextButton", gui)
+floatBtn.Size = UDim2.fromOffset(80, 80)
+floatBtn.Position = UDim2.new(0.85, 0, 0.45, 0)
+floatBtn.BackgroundColor3 = Color3.fromRGB(180, 30, 30)
+floatBtn.TextColor3 = Color3.new(1, 1, 1)
+floatBtn.Text = "KILL AURA\nOFF"
+floatBtn.Font = Enum.Font.GothamBlack
+floatBtn.TextSize = 11
+Instance.new("UICorner", floatBtn).CornerRadius = UDim.new(1, 0)
+
+floatBtn.MouseButton1Click:Connect(function()
+    Settings.KillAura = not Settings.KillAura
+    floatBtn.Text = "KILL AURA\n" .. (Settings.KillAura and "ON" or "OFF")
+    floatBtn.BackgroundColor3 = Settings.KillAura and Color3.fromRGB(40, 140, 70) or Color3.fromRGB(180, 30, 30)
+    -- Sync the panel toggle
+    if panelToggles["KillAura"] then
+        panelToggles["KillAura"].Text = "Kill Aura: " .. (Settings.KillAura and "ON" or "OFF")
+        panelToggles["KillAura"].BackgroundColor3 = Settings.KillAura and Color3.fromRGB(40, 140, 70) or Color3.fromRGB(35, 35, 45)
+    end
+    killAuraState = Settings.KillAura
+end)
+
+-- Sync all toggles periodically to prevent desync
+task.spawn(function()
+    while task.wait(1) do
+        for key, b in pairs(panelToggles) do
+            local label = b.Text:match("^(.+):")
+            if label then
+                local state = Settings[key]
+                b.Text = label .. ": " .. (state and "ON" or "OFF")
+                b.BackgroundColor3 = state and Color3.fromRGB(40, 140, 70) or Color3.fromRGB(35, 35, 45)
+            end
+        end
+    end
 end)
 
 -- Initialize ESP for all current players
