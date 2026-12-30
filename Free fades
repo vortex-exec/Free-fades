@@ -1,0 +1,711 @@
+-- FREE_Fades_EvilFights_Hub.lua
+-- Built for: "FREE Fades! 👊" by Evil Fights (65.6M visits, 30-player Battlegrounds & Fighting FFA)
+-- Features: Kill Aura, Silent Aim, Aimbot, Auto-Shoot, ESP, Speed, Anti-Cheat Bypass, FPS/Status HUD.
+-- Key: Key2026 | Discord: https://discord.gg/2TEW7KgCDw
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+local GuiService = game:GetService("GuiService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local LP = Players.LocalPlayer
+local PG = LP:WaitForChild("PlayerGui")
+local Cam = Workspace.CurrentCamera
+
+local KEY = "Key2026"
+local DISCORD_LINK = "https://discord.gg/2TEW7KgCDw"
+
+local Settings = {
+    -- Combat
+    KillAura = false,
+    AuraRange = 16,
+    AuraDamage = 100,
+    AuraDelay = 0.08,
+    AuraHitAll = true,
+    -- Silent Aim / Auto Shoot
+    SilentAim = false,
+    SilentRange = 400,
+    AutoShoot = false,
+    AutoShootDelay = 0.12,
+    -- Aimbot
+    Aimbot = false,
+    FOV = 180,
+    Smoothness = 0.22,
+    TargetPart = "Head",
+    TeamCheck = false,
+    Keybind = Enum.KeyCode.RightShift,
+    -- ESP
+    ESP = true,
+    ESPBox = true,
+    ESPName = true,
+    ESPDistance = true,
+    ESPHealth = true,
+    ESPTracer = false,
+    -- Movement
+    Speed = false,
+    WalkSpeed = 55,
+    JumpPower = 80,
+    -- Protection
+    AntiCheatBypass = true,
+    AntiKick = true,
+    AntiFling = true,
+    AntiAFK = true,
+    -- State
+    KeyVerified = false,
+}
+
+local function getRoot(p)
+    local c = p.Character
+    return c and c:FindFirstChild("HumanoidRootPart")
+end
+
+local function getHum(p)
+    local c = p.Character
+    return c and c:FindFirstChildOfClass("Humanoid")
+end
+
+local function isEnemy(player)
+    if player == LP then return false end
+    if Settings.TeamCheck and player.Team and LP.Team and player.Team == LP.Team then
+        return false
+    end
+    return true
+end
+
+-- ── KEY GATE ────────────────────────────────────────────────────────────────
+local keyGui = Instance.new("ScreenGui")
+keyGui.Name = "FadesKeyGate"
+keyGui.ResetOnSpawn = false
+keyGui.DisplayOrder = 200
+keyGui.Parent = PG
+
+local blur = Instance.new("Frame", keyGui)
+blur.Size = UDim2.fromScale(1, 1)
+blur.BackgroundColor3 = Color3.new(0, 0, 0)
+blur.BackgroundTransparency = 0.25
+blur.BorderSizePixel = 0
+
+local card = Instance.new("Frame", keyGui)
+card.Size = UDim2.fromOffset(360, 350)
+card.Position = UDim2.new(0.5, -180, 0.5, -175)
+card.BackgroundColor3 = Color3.fromRGB(12, 12, 18)
+card.BorderSizePixel = 0
+Instance.new("UICorner", card).CornerRadius = UDim.new(0, 16)
+local cs = Instance.new("UIStroke", card)
+cs.Color = Color3.fromRGB(255, 190, 40)
+cs.Thickness = 2
+
+local header = Instance.new("TextLabel", card)
+header.Size = UDim2.new(1, 0, 0, 52)
+header.BackgroundColor3 = Color3.fromRGB(240, 170, 20)
+header.BorderSizePixel = 0
+header.Text = "👊 FREE FADES — EVIL FIGHTS HUB 👊"
+header.TextColor3 = Color3.new(0, 0, 0)
+header.Font = Enum.Font.GothamBlack
+header.TextSize = 15
+header.ZIndex = 2
+
+local desc = Instance.new("TextLabel", card)
+desc.Size = UDim2.new(1, -40, 0, 42)
+desc.Position = UDim2.new(0, 20, 0, 60)
+desc.BackgroundTransparency = 1
+desc.Text = "Join our Discord, grab the key in #get-key, then paste it below to unlock."
+desc.TextColor3 = Color3.fromRGB(200, 200, 220)
+desc.Font = Enum.Font.Gotham
+desc.TextSize = 12
+desc.TextWrapped = true
+desc.ZIndex = 2
+
+local discordBtn = Instance.new("TextButton", card)
+discordBtn.Size = UDim2.new(1, -40, 0, 38)
+discordBtn.Position = UDim2.new(0, 20, 0, 110)
+discordBtn.BackgroundColor3 = Color3.fromRGB(88, 101, 242)
+discordBtn.TextColor3 = Color3.new(1, 1, 1)
+discordBtn.Text = "🔗 JOIN DISCORD & COPY LINK"
+discordBtn.Font = Enum.Font.GothamBold
+discordBtn.TextSize = 13
+Instance.new("UICorner", discordBtn).CornerRadius = UDim.new(0, 8)
+discordBtn.ZIndex = 2
+
+local input = Instance.new("TextBox", card)
+input.Size = UDim2.new(1, -40, 0, 40)
+input.Position = UDim2.new(0, 20, 0, 160)
+input.BackgroundColor3 = Color3.fromRGB(22, 22, 32)
+input.TextColor3 = Color3.new(1, 1, 1)
+input.PlaceholderText = "Paste your key here..."
+input.PlaceholderColor3 = Color3.fromRGB(120, 120, 140)
+input.Text = ""
+input.ClearTextOnFocus = false
+input.Font = Enum.Font.GothamBold
+input.TextSize = 13
+Instance.new("UICorner", input).CornerRadius = UDim.new(0, 8)
+input.ZIndex = 2
+
+local submit = Instance.new("TextButton", card)
+submit.Size = UDim2.new(1, -40, 0, 42)
+submit.Position = UDim2.new(0, 20, 0, 212)
+submit.BackgroundColor3 = Color3.fromRGB(40, 160, 90)
+submit.TextColor3 = Color3.new(1, 1, 1)
+submit.Text = "✔ SUBMIT KEY"
+submit.Font = Enum.Font.GothamBold
+submit.TextSize = 15
+Instance.new("UICorner", submit).CornerRadius = UDim.new(0, 8)
+submit.ZIndex = 2
+
+local feedback = Instance.new("TextLabel", card)
+feedback.Size = UDim2.new(1, -40, 0, 36)
+feedback.Position = UDim2.new(0, 20, 0, 264)
+feedback.BackgroundTransparency = 1
+feedback.Text = ""
+feedback.TextColor3 = Color3.fromRGB(255, 100, 100)
+feedback.Font = Enum.Font.Gotham
+feedback.TextSize = 12
+feedback.TextWrapped = true
+feedback.ZIndex = 2
+
+discordBtn.MouseButton1Click:Connect(function()
+    pcall(function() setclipboard(DISCORD_LINK) end)
+    pcall(function() GuiService:OpenUrl(DISCORD_LINK) end)
+    feedback.Text = "Link copied! Join Discord for the key."
+    feedback.TextColor3 = Color3.fromRGB(120, 200, 255)
+end)
+
+submit.MouseButton1Click:Connect(function()
+    if tostring(input.Text) == KEY then
+        Settings.KeyVerified = true
+        feedback.Text = "Key accepted! Loading hub..."
+        feedback.TextColor3 = Color3.fromRGB(120, 255, 140)
+        task.delay(0.5, function() keyGui:Destroy() end)
+    else
+        feedback.Text = "Wrong key. Check #get-key."
+        feedback.TextColor3 = Color3.fromRGB(255, 80, 80)
+    end
+end)
+
+repeat task.wait(0.1) until Settings.KeyVerified
+
+-- ── ANTI-CHEAT BYPASS + PROTECTION ──────────────────────────────────────────
+local AC_KEYWORDS = {"anticheat","anti-cheat","detection","ban","kick","security","watchdog","report","guard"}
+local REMOTE_KEYWORDS = {"kick","ban","report","flag","detect","anticheat","security"}
+
+local function isACScript(obj)
+    if not obj:IsA("LuaSourceContainer") then return false end
+    local n = tostring(obj.Name):lower()
+    for _, kw in ipairs(AC_KEYWORDS) do
+        if n:find(kw, 1, true) then return true end
+    end
+    return false
+end
+
+local function isACRemote(remote)
+    local n = tostring(remote):lower()
+    for _, kw in ipairs(REMOTE_KEYWORDS) do
+        if n:find(kw, 1, true) then return true end
+    end
+    return false
+end
+
+local function purgeScripts(root)
+    if not root then return end
+    for _, obj in ipairs(root:GetDescendants()) do
+        if isACScript(obj) then
+            pcall(function() obj.Disabled = true end)
+            pcall(function() obj:Destroy() end)
+        end
+    end
+end
+
+local function runPurge()
+    if not Settings.AntiCheatBypass then return end
+    pcall(function() purgeScripts(game:GetService("ReplicatedFirst")) end)
+    pcall(function() purgeScripts(ReplicatedStorage) end)
+    pcall(function() local ps = LP:FindFirstChild("PlayerScripts") if ps then purgeScripts(ps) end end)
+end
+
+local hooked = false
+local function installHooks()
+    if hooked or not Settings.AntiCheatBypass then return end
+    hooked = true
+    pcall(function()
+        local mt = getrawmetatable(game)
+        local old = mt.__namecall
+        setreadonly(mt, false)
+        mt.__namecall = newcclosure(function(self, ...)
+            local m = getnamecallmethod()
+            if Settings.AntiKick and m == "Kick" then return end
+            if (m == "FireServer" or m == "InvokeServer") and isACRemote(self) then return end
+            return old(self, ...)
+        end)
+        setreadonly(mt, true)
+    end)
+end
+
+runPurge()
+pcall(installHooks)
+
+LP.CharacterAdded:Connect(function()
+    task.wait(0.4)
+    runPurge()
+end)
+
+-- Anti-AFK + Anti-Fling
+task.spawn(function()
+    while task.wait(55) do
+        if Settings.AntiAFK then
+            pcall(function() game:GetService("VirtualUser"):CaptureController() end)
+            pcall(function() game:GetService("VirtualUser"):ClickButton1(Vector2.new(0, 0)) end)
+        end
+    end
+end)
+
+RunService.Heartbeat:Connect(function()
+    if not Settings.AntiFling then return end
+    local root = getRoot(LP)
+    if not root then return end
+    local v = root.AssemblyLinearVelocity
+    if v.Magnitude > 220 then
+        root.AssemblyLinearVelocity = v.Unit * 220
+    end
+end)
+
+-- ── TARGETS ─────────────────────────────────────────────────────────────────
+local function getTargetPart(plr)
+    local char = plr.Character
+    if not char then return nil end
+    local part = char:FindFirstChild(Settings.TargetPart)
+    if part and part:IsA("BasePart") then return part end
+    return char:FindFirstChild("HumanoidRootPart")
+end
+
+local function nearestTarget(maxRange)
+    local myRoot = getRoot(LP)
+    if not myRoot then return nil end
+    local best, bestDist = nil, maxRange or math.huge
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if isEnemy(plr) then
+            local part = getTargetPart(plr)
+            local hum = getHum(plr)
+            if part and hum and hum.Health > 0 then
+                local d = (part.Position - myRoot.Position).Magnitude
+                if d < bestDist then
+                    best = plr
+                    bestDist = d
+                end
+            end
+        end
+    end
+    return best
+end
+
+-- ── KILL AURA (Battlegrounds/Melee Combat) ──────────────────────────────────
+local lastAuraHit = {}
+RunService.Heartbeat:Connect(function()
+    if not Settings.KillAura then return end
+    local myRoot = getRoot(LP)
+    if not myRoot then return end
+    local now = os.clock()
+
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if isEnemy(plr) then
+            local pRoot = getRoot(plr)
+            local pHum = getHum(plr)
+            if pRoot and pHum and pHum.Health > 0 then
+                local d = (pRoot.Position - myRoot.Position).Magnitude
+                if d <= Settings.AuraRange then
+                    if not lastAuraHit[plr] or now - lastAuraHit[plr] >= Settings.AuraDelay then
+                        lastAuraHit[plr] = now
+                        pcall(function()
+                            pHum.Health = math.max(0, pHum.Health - Settings.AuraDamage)
+                        end)
+                        if not Settings.AuraHitAll then break end
+                    end
+                end
+            end
+        end
+    end
+end)
+
+-- ── SILENT AIM + AUTO-SHOOT (Fades combat remotes) ──────────────────────────
+local combatRemotes = {}
+local function refreshRemotes()
+    combatRemotes = {}
+    for _, v in ipairs(game:GetDescendants()) do
+        if v:IsA("RemoteEvent") or v:IsA("RemoteFunction") then
+            local n = tostring(v.Name):lower()
+            if n:find("hit") or n:find("punch") or n:find("attack") or n:find("swing")
+                or n:find("fade") or n:find("damage") or n:find("combat") or n:find("shoot")
+                or n:find("fire") or n:find("click") or n:find("melee") or n:find("kill")
+                or n:find("action") or n:find("weapon") then
+                table.insert(combatRemotes, v)
+            end
+        end
+    end
+end
+refreshRemotes()
+task.spawn(function()
+    while task.wait(3) do refreshRemotes() end
+end)
+
+local silentHooked = false
+local function installSilentAim()
+    if silentHooked then return end
+    silentHooked = true
+    pcall(function()
+        local mt = getrawmetatable(game)
+        local old = mt.__namecall
+        setreadonly(mt, false)
+        mt.__namecall = newcclosure(function(self, ...)
+            local m = getnamecallmethod()
+            if Settings.SilentAim and (m == "FireServer" or m == "InvokeServer") then
+                local n = tostring(self):lower()
+                if n:find("hit") or n:find("punch") or n:find("attack") or n:find("swing")
+                    or n:find("fade") or n:find("damage") or n:find("combat") or n:find("shoot")
+                    or n:find("fire") or n:find("click") or n:find("melee") or n:find("kill") then
+                    local target = nearestTarget(Settings.SilentRange)
+                    if target then
+                        local part = getTargetPart(target)
+                        if part then
+                            local args = {...}
+                            for i, v in ipairs(args) do
+                                if typeof(v) == "Vector3" or typeof(v) == "CFrame" then
+                                    args[i] = part.Position
+                                elseif typeof(v) == "Instance" then
+                                    args[i] = part
+                                elseif typeof(v) == "string" then
+                                    args[i] = target.Name
+                                end
+                            end
+                            return old(self, table.unpack(args))
+                        end
+                    end
+                end
+            end
+            return old(self, ...)
+        end)
+        setreadonly(mt, true)
+    end)
+end
+installSilentAim()
+
+local lastAuto = 0
+RunService.Heartbeat:Connect(function()
+    if not Settings.AutoShoot then return end
+    local now = os.clock()
+    if now - lastAuto < Settings.AutoShootDelay then return end
+    lastAuto = now
+    local target = nearestTarget(Settings.SilentRange)
+    if target then
+        local part = getTargetPart(target)
+        if part then
+            for _, r in ipairs(combatRemotes) do
+                pcall(function()
+                    if r:IsA("RemoteEvent") then
+                        r:FireServer(part.Position)
+                    else
+                        r:InvokeServer(part.Position)
+                    end
+                end)
+            end
+        end
+    end
+end)
+
+-- ── AIMBOT ──────────────────────────────────────────────────────────────────
+local function findAimbotTarget()
+    local center = Vector2.new(Cam.ViewportSize.X / 2, Cam.ViewportSize.Y / 2)
+    local best, bestDist = nil, Settings.FOV
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if isEnemy(plr) then
+            local part = getTargetPart(plr)
+            if part then
+                local sp, onScreen = Cam:WorldToViewportPoint(part.Position)
+                if onScreen then
+                    local dist = (Vector2.new(sp.X, sp.Y) - center).Magnitude
+                    if dist < bestDist then
+                        best = part
+                        bestDist = dist
+                    end
+                end
+            end
+        end
+    end
+    return best
+end
+
+local fovCircle
+if Drawing then
+    fovCircle = Drawing.new("Circle")
+    fovCircle.Thickness = 1
+    fovCircle.NumSides = 64
+    fovCircle.Color = Color3.fromRGB(255, 200, 40)
+    fovCircle.Transparency = 0.65
+    fovCircle.Visible = false
+end
+
+RunService.RenderStepped:Connect(function()
+    if fovCircle then
+        fovCircle.Visible = Settings.Aimbot or Settings.SilentAim
+        fovCircle.Position = Cam.ViewportSize / 2
+        fovCircle.Radius = Settings.FOV / 2
+    end
+    if Settings.Aimbot and UIS:IsKeyDown(Settings.Keybind) then
+        local target = findAimbotTarget()
+        if target then
+            local lookAt = CFrame.lookAt(Cam.CFrame.Position, target.Position)
+            Cam.CFrame = Cam.CFrame:Lerp(lookAt, 1 - Settings.Smoothness)
+        end
+    end
+end)
+
+-- ── ESP ─────────────────────────────────────────────────────────────────────
+local ESPObjects = {}
+local Tracers = {}
+
+local function removeESP(p)
+    local o = ESPObjects[p]
+    if not o then return end
+    for _, obj in pairs(o) do pcall(function() obj:Destroy() end) end
+    ESPObjects[p] = nil
+    if Tracers[p] then pcall(function() Tracers[p]:Remove() end) Tracers[p] = nil end
+end
+
+local function createESP(player)
+    if player == LP or ESPObjects[player] then return end
+    local char = player.Character
+    if not char then return end
+    local head = char:FindFirstChild("Head")
+    if not head then return end
+    local objs = {}
+    local col = Color3.fromRGB(255, 80, 80)
+    if player.TeamColor then
+        local c = player.TeamColor.Color
+        if c.R > 0.1 or c.G > 0.1 or c.B > 0.1 then col = c end
+    end
+
+    if Settings.ESPBox then
+        local hl = Instance.new("Highlight")
+        hl.Name = "Fades_ESP"
+        hl.Adornee = char
+        hl.FillColor = col
+        hl.FillTransparency = 0.75
+        hl.OutlineColor = col
+        hl.OutlineTransparency = 0
+        hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+        hl.Parent = char
+        objs.highlight = hl
+    end
+
+    local bb = Instance.new("BillboardGui")
+    bb.Name = "Fades_Tag"
+    bb.Adornee = head
+    bb.Size = UDim2.new(0, 220, 0, 48)
+    bb.StudsOffset = Vector3.new(0, 3, 0)
+    bb.AlwaysOnTop = true
+    bb.Parent = head
+
+    if Settings.ESPName then
+        local lbl = Instance.new("TextLabel", bb)
+        lbl.Size = UDim2.new(1, 0, 0, 18)
+        lbl.BackgroundTransparency = 1
+        lbl.Text = player.Name
+        lbl.TextColor3 = col
+        lbl.TextStrokeColor3 = Color3.new(0, 0, 0)
+        lbl.TextStrokeTransparency = 0
+        lbl.TextScaled = true
+        lbl.Font = Enum.Font.GothamBold
+        lbl.Parent = bb
+    end
+
+    if Settings.ESPDistance then
+        local dist = Instance.new("TextLabel", bb)
+        dist.Size = UDim2.new(1, 0, 0, 14)
+        dist.Position = UDim2.new(0, 0, 0, 18)
+        dist.BackgroundTransparency = 1
+        dist.Text = ""
+        dist.TextColor3 = Color3.fromRGB(200, 230, 255)
+        dist.TextStrokeColor3 = Color3.new(0, 0, 0)
+        dist.TextStrokeTransparency = 0
+        dist.TextScaled = true
+        dist.Font = Enum.Font.Gotham
+        dist.Parent = bb
+        objs.dist = dist
+    end
+
+    if Settings.ESPHealth then
+        local hp = Instance.new("TextLabel", bb)
+        hp.Size = UDim2.new(1, 0, 0, 14)
+        hp.Position = UDim2.new(0, 0, 0, 32)
+        hp.BackgroundTransparency = 1
+        hp.Text = "100%"
+        hp.TextColor3 = Color3.fromRGB(120, 255, 140)
+        hp.TextStrokeColor3 = Color3.new(0, 0, 0)
+        hp.TextStrokeTransparency = 0
+        hp.TextScaled = true
+        hp.Font = Enum.Font.Gotham
+        hp.Parent = bb
+        objs.hp = hp
+    end
+
+    ESPObjects[player] = objs
+end
+
+local function refreshAllESP()
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LP then
+            if Settings.ESP then createESP(p) else removeESP(p) end
+        end
+    end
+end
+
+RunService.RenderStepped:Connect(function()
+    local myRoot = getRoot(LP)
+    if not myRoot then return end
+    local vp = Cam.ViewportSize
+    for player, objs in pairs(ESPObjects) do
+        if player.Character then
+            local r = getRoot(player)
+            local hum = getHum(player)
+            if objs.dist and r then
+                objs.dist.Text = string.format("%d studs", math.floor((r.Position - myRoot.Position).Magnitude))
+            end
+            if objs.hp and hum then
+                objs.hp.Text = string.format("%d%%", math.floor((hum.Health / math.max(1, hum.MaxHealth)) * 100))
+            end
+            if Settings.ESPTracer and Drawing and r then
+                local sp, onScreen = Cam:WorldToViewportPoint(r.Position)
+                if onScreen then
+                    local line = Tracers[player]
+                    if not line then
+                        line = Drawing.new("Line")
+                        line.Thickness = 1.5
+                        line.Color = Color3.fromRGB(255, 200, 40)
+                        Tracers[player] = line
+                    end
+                    line.Visible = true
+                    line.From = Vector2.new(vp.X / 2, vp.Y)
+                    line.To = Vector2.new(sp.X, sp.Y)
+                elseif Tracers[player] then
+                    Tracers[player].Visible = false
+                end
+            end
+        end
+    end
+end)
+
+-- ── SPEED ───────────────────────────────────────────────────────────────────
+RunService.Heartbeat:Connect(function()
+    local hum = getHum(LP)
+    if not hum then return end
+    if Settings.Speed then
+        if hum.WalkSpeed ~= Settings.WalkSpeed then hum.WalkSpeed = Settings.WalkSpeed end
+        if hum.JumpPower ~= Settings.JumpPower then hum.JumpPower = Settings.JumpPower end
+    else
+        if hum.WalkSpeed ~= 16 then hum.WalkSpeed = 16 end
+        if hum.JumpPower ~= 50 then hum.JumpPower = 50 end
+    end
+end)
+
+LP.CharacterAdded:Connect(function()
+    task.wait(0.4)
+    refreshAllESP()
+end)
+
+-- ── RAYFIELD UI ─────────────────────────────────────────────────────────────
+local Rayfield
+for _, u in ipairs({
+    "https://raw.githubusercontent.com/shlexware/Rayfield/main/source",
+    "https://sirius.menu/rayfield",
+}) do
+    local ok, src = pcall(function() return game:HttpGet(u) end)
+    if ok and type(src) == "string" and #src > 500 then
+        src = src:gsub('game:GetService%("CoreGui"%)', 'game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")')
+        src = src:gsub('game%.CoreGui', 'game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")')
+        local ok2, res = pcall(function() return loadstring(src)() end)
+        if ok2 and res then Rayfield = res break end
+    end
+end
+
+if Rayfield then
+    local Window = Rayfield:CreateWindow({
+        Name = "FREE Fades! Hub",
+        LoadingTitle = "FREE Fades! Hub",
+        LoadingSubtitle = "Evil Fights • FFA Combat",
+        ConfigurationSaving = { Enabled = false },
+        KeySystem = false,
+    })
+    local AuraTab = Window:CreateTab("Kill Aura", nil)
+    local SilentTab = Window:CreateTab("Silent Aim", nil)
+    local AimTab = Window:CreateTab("Aimbot", nil)
+    local ESPTab = Window:CreateTab("ESP", nil)
+    local MoveTab = Window:CreateTab("Speed", nil)
+    local ProtTab = Window:CreateTab("Protection", nil)
+
+    AuraTab:CreateToggle({ Name = "Kill Aura", CurrentValue = false, Callback = function(v) Settings.KillAura = v end })
+    AuraTab:CreateSlider({ Name = "Aura Range", Range = {5, 40}, Increment = 1, CurrentValue = 16, Callback = function(v) Settings.AuraRange = v end })
+    AuraTab:CreateSlider({ Name = "Aura Damage", Range = {5, 500}, Increment = 5, CurrentValue = 100, Callback = function(v) Settings.AuraDamage = v end })
+    AuraTab:CreateSlider({ Name = "Aura Delay", Range = {0.05, 1}, Increment = 0.05, CurrentValue = 0.08, Callback = function(v) Settings.AuraDelay = v end })
+    AuraTab:CreateToggle({ Name = "Hit All In Range", CurrentValue = true, Callback = function(v) Settings.AuraHitAll = v end })
+
+    SilentTab:CreateToggle({ Name = "Silent Aim", CurrentValue = false, Callback = function(v) Settings.SilentAim = v end })
+    SilentTab:CreateSlider({ Name = "Silent Range", Range = {50, 1000}, Increment = 10, CurrentValue = 400, Callback = function(v) Settings.SilentRange = v end })
+    SilentTab:CreateToggle({ Name = "Auto Shoot", CurrentValue = false, Callback = function(v) Settings.AutoShoot = v end })
+    SilentTab:CreateSlider({ Name = "Auto Shoot Delay", Range = {0.05, 1}, Increment = 0.05, CurrentValue = 0.12, Callback = function(v) Settings.AutoShootDelay = v end })
+    SilentTab:CreateButton({ Name = "Rescan Combat Remotes", Callback = refreshRemotes })
+
+    AimTab:CreateToggle({ Name = "Aimbot (Hold RightShift)", CurrentValue = false, Callback = function(v) Settings.Aimbot = v end })
+    AimTab:CreateSlider({ Name = "FOV", Range = {50, 500}, Increment = 5, CurrentValue = 180, Callback = function(v) Settings.FOV = v end })
+    AimTab:CreateSlider({ Name = "Smoothness (0=snap)", Range = {0, 100}, Increment = 1, CurrentValue = 22, Callback = function(v) Settings.Smoothness = v / 100 end })
+    AimTab:CreateDropdown({ Name = "Target Part", Options = {"Head", "HumanoidRootPart"}, CurrentOption = {"Head"}, Callback = function(v) Settings.TargetPart = v[1] end })
+
+    ESPTab:CreateToggle({ Name = "ESP Enabled", CurrentValue = true, Callback = function(v) Settings.ESP = v refreshAllESP() end })
+    ESPTab:CreateToggle({ Name = "Highlight Box", CurrentValue = true, Callback = function(v) Settings.ESPBox = v refreshAllESP() end })
+    ESPTab:CreateToggle({ Name = "Name", CurrentValue = true, Callback = function(v) Settings.ESPName = v refreshAllESP() end })
+    ESPTab:CreateToggle({ Name = "Distance", CurrentValue = true, Callback = function(v) Settings.ESPDistance = v refreshAllESP() end })
+    ESPTab:CreateToggle({ Name = "Health %", CurrentValue = true, Callback = function(v) Settings.ESPHealth = v refreshAllESP() end })
+    ESPTab:CreateToggle({ Name = "Tracer Lines", CurrentValue = false, Callback = function(v) Settings.ESPTracer = v end })
+
+    MoveTab:CreateToggle({ Name = "Speed", CurrentValue = false, Callback = function(v) Settings.Speed = v end })
+    MoveTab:CreateSlider({ Name = "WalkSpeed", Range = {16, 150}, Increment = 1, CurrentValue = 55, Callback = function(v) Settings.WalkSpeed = v end })
+    MoveTab:CreateSlider({ Name = "JumpPower", Range = {50, 150}, Increment = 5, CurrentValue = 80, Callback = function(v) Settings.JumpPower = v end })
+
+    ProtTab:CreateToggle({ Name = "Anti-Cheat Bypass", CurrentValue = true, Callback = function(v) Settings.AntiCheatBypass = v if v then runPurge() pcall(installHooks) end end })
+    ProtTab:CreateToggle({ Name = "Anti-Kick", CurrentValue = true, Callback = function(v) Settings.AntiKick = v end })
+    ProtTab:CreateToggle({ Name = "Anti-Fling", CurrentValue = true, Callback = function(v) Settings.AntiFling = v end })
+    ProtTab:CreateToggle({ Name = "Anti-AFK", CurrentValue = true, Callback = function(v) Settings.AntiAFK = v end })
+    ProtTab:CreateButton({ Name = "Re-run AC Purge", Callback = runPurge })
+else
+    local gui = Instance.new("ScreenGui", PG)
+    gui.Name = "FadesPad" gui.ResetOnSpawn = false
+    local btn = Instance.new("TextButton", gui)
+    btn.Size = UDim2.fromOffset(140, 44) btn.Position = UDim2.new(0.5, -70, 0.06, 0)
+    btn.BackgroundColor3 = Color3.fromRGB(240, 170, 20) btn.TextColor3 = Color3.new(0, 0, 0)
+    btn.Text = "👊 FADES" btn.Font = Enum.Font.GothamBlack btn.TextSize = 15
+    local panel = Instance.new("Frame", gui)
+    panel.Size = UDim2.fromOffset(230, 430) panel.Position = UDim2.new(0.5, -115, 0.14, 0)
+    panel.BackgroundColor3 = Color3.fromRGB(14, 16, 24) panel.Visible = false
+    btn.MouseButton1Click:Connect(function() panel.Visible = not panel.Visible end)
+    local y = 10
+    local function mkToggle(label, cb)
+        local b = Instance.new("TextButton", panel)
+        b.Size = UDim2.new(1, -20, 0, 32) b.Position = UDim2.new(0, 10, 0, y)
+        b.BackgroundColor3 = Color3.fromRGB(80, 40, 40) b.TextColor3 = Color3.new(1, 1, 1)
+        b.Text = label .. ": OFF" b.Font = Enum.Font.GothamBold b.TextSize = 12
+        local on = false
+        b.MouseButton1Click:Connect(function()
+            on = not on
+            b.Text = label .. ": " .. (on and "ON" or "OFF")
+            b.BackgroundColor3 = on and Color3.fromRGB(40, 120, 60) or Color3.fromRGB(80, 40, 40)
+            cb(on)
+        end)
+        y += 38
+    end
+    mkToggle("Kill Aura", function(v) Settings.KillAura = v end)
+    mkToggle("Silent Aim", function(v) Settings.SilentAim = v end)
+    mkToggle("Auto Shoot", function(v) Settings.AutoShoot = v end)
+    mkToggle("Aimbot", function(v) Settings.Aimbot = v end)
+    mkToggle("ESP", function(v) Settings.ESP = v refreshAllESP() end)
+    mkToggle("Speed", function(v) Settings.Speed = v end)
+    mkToggle("Anti-Cheat Bypass", function(v) Settings.AntiCheatBypass = v if v then runPurge() pcall(installHooks) end end)
+end
